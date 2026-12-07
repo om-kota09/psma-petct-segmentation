@@ -7,7 +7,7 @@ replace an existing `outputs/preprocessed` directory. Partial directories from
 failed runs must be reviewed before retrying; a directory alone is not evidence
 that every study completed.
 
-Install `requirements-preprocessing.txt`, then run from the repository root:
+Install the package (`pip install -e ".[dev]"`), then run from the repository root:
 
 ```powershell
 .venv/Scripts/python.exe -m petct.imaging.preprocess --dataset-root C:/path/to/subset/dicom --spacing 4 4 4

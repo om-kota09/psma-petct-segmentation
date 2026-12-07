@@ -57,7 +57,7 @@ executed local results are authoritative for this probe.
 ## Reproduction and validation
 
 ```powershell
-.venv\Scripts\python.exe -m pip install -r requirements-second-model.txt
+.venv\Scripts\python.exe -m pip install -e ".[model,swin]"
 .venv\Scripts\python.exe scripts/assess_second_model.py
 ```
 

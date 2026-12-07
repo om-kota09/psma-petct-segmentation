@@ -3,17 +3,29 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pet-ct-lesion-segmentation"
+name = "psma-petct-segmentation"
 version = "0.1.0"
-description = "3D PET/CT lesion segmentation pipeline"
+description = "3D U-Net lesion segmentation pipeline for whole-body PSMA PET/CT"
+readme = "README.md"
+license = "MIT"
 requires-python = ">=3.11,<3.15"
-dependencies = ["PyYAML>=6.0.2,<7", "pydantic>=2.10,<3"]
+dependencies = [
+    "PyYAML>=6.0.2,<7",
+    "pydantic>=2.10,<3",
+    "numpy>=2.2,<3",
+    "pydicom>=3.0.1,<4",
+    "SimpleITK>=2.4,<3",
+    "matplotlib>=3.10,<4",
+]
 
 [project.optional-dependencies]
-inspection = ["pydicom>=3.0.1,<4", "numpy>=2.2,<3", "matplotlib>=3.10,<4"]
+# PyTorch + MONAI for training and inference.
+model = ["torch>=2.6,<3", "monai>=1.5,<2"]
+# Optional SwinUNETR forward-pass probe (scripts/assess_second_model.py).
+swin = ["einops>=0.8,<1"]
+# Independent SEG mask audit; JPEG-LS wheels need Python 3.12 on Windows.
+audit = ["highdicom>=0.28,<1", "pyjpegls>=1.5,<2"]
 dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
-imaging = ["numpy>=1.26,<3", "pandas>=2.2,<4", "scipy>=1.13,<2", "SimpleITK>=2.4,<3", "matplotlib>=3.9,<4"]
-training = ["torch>=2.6,<3", "monai>=1.5,<2", "mlflow>=3,<4"]
 
 [project.scripts]
 petct-inspect = "petct.data.inspect:main"

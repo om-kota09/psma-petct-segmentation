@@ -92,16 +92,19 @@ never trained.
 
 ## Running it
 
-Tested on Windows with Python 3.14, CPU-only PyTorch 2.14 and MONAI 1.6.
+Python 3.11 to 3.14. CPU is enough.
 
 ```powershell
-py -3.14 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
-.venv\Scripts\python.exe -m pip install --no-deps -e .
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -e ".[model,dev]"
 .venv\Scripts\python.exe -m pytest -q
 ```
 
 The tests use synthetic DICOM fixtures, so they run without the dataset.
+`requirements.lock.txt` pins the exact versions the results were produced with
+(Windows, Python 3.14.7, PyTorch 2.14 CPU, MONAI 1.6); install it first and then
+`pip install --no-deps -e .` for an exact match. Other extras: `swin` for the
+SwinUNETR probe, `audit` for the highdicom mask check.
 
 With a local copy of the data:
 

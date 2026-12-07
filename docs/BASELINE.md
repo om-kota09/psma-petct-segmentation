@@ -88,7 +88,7 @@ python -m pip install -e .
 python -m petct.evaluation.native_baseline --dataset-root C:/path/to/subset/dicom --tcia-v2-complete-tumor-protocol --audit-highdicom
 ```
 
-For a less strictly pinned installation use `requirements-baseline.txt`. The
+For a less strictly pinned installation use `pip install -e ".[audit]"`. The
 independent audit uses `assert_missing_frames_are_empty=True` only under the
 explicit collection policy; source ordering is by physical PET plane position.
 The report `outputs/reports/baseline_native.json` stores source/reference/prediction

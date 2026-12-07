@@ -25,7 +25,7 @@ py -3.14 -m venv .venv
 Use Python 3.14.7 for the closest environment match. Do not treat a skipped test
 module as validated. The current complete suite has 201 passing tests and no skips.
 Fresh-environment installation from the package index was not retested; the snapshot was verified against the installed environment.
-For looser portable constraints use `requirements-model.txt`; revalidate versions
+For looser portable constraints use `pip install -e ".[model,dev]"`; revalidate versions
 and numerical equivalence if they differ.
 
 The independent DICOM SEG reader uses a separate Python 3.12 environment because

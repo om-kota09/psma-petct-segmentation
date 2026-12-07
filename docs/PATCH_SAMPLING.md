@@ -2,7 +2,7 @@
 
 Implemented a NumPy patch generator and a train-split-only smoke CLI. No model,
 optimizer, GPU training or performance evaluation is introduced at this stage.
-Install `requirements-preprocessing.txt` and run from the repository root:
+Install the package (`pip install -e ".[dev]"`) and run from the repository root:
 
 ```powershell
 .venv/Scripts/python.exe -m petct.training.patches --smoke-test --size 96 96 96 --count-per-study 16 --positive-fraction 0.5 --seed 42

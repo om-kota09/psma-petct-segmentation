@@ -36,7 +36,7 @@ and patch dimensions must divide by the total downsampling factor while leaving
 at least two voxels per axis at the deepest level.
 
 ```powershell
-.venv/Scripts/python.exe -m pip install -r requirements-model.txt
+.venv/Scripts/python.exe -m pip install -e ".[model,dev]"
 .venv/Scripts/python.exe -m petct.models.unet --config configs/unet_smoke.json
 .venv/Scripts/python.exe -m pytest -q
 ```

@@ -18,7 +18,7 @@ Suggested local location: `D:\datasets\PSMA-PET-CT-Lesions-v2` if D: exists, or 
 From the repository root in PowerShell:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-inspection.txt
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m ruff check .
 .\.venv\Scripts\python.exe -m ruff format --check .
