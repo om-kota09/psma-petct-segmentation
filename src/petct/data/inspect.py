@@ -120,7 +120,7 @@ def inspect_dataset(
         },
         versions={
             name: importlib.metadata.version(name)
-            for name in ("pet-ct-lesion-segmentation", "pydicom", "numpy", "matplotlib")
+            for name in ("psma-petct-segmentation", "pydicom", "numpy", "matplotlib")
         },
         source_commit=command(
             ["git", "-C", str(Path(__file__).resolve().parents[3]), "rev-parse", "HEAD"]
