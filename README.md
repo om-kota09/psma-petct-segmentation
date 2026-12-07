@@ -28,6 +28,20 @@ The Cancer Imaging Archive, 2026. https://doi.org/10.7937/R7EP-3X37
 
 ## How the pipeline works
 
+```mermaid
+flowchart LR
+    A[DICOM CT / PT / SEG] --> B[Inspect and pair series]
+    B --> C[Patient-level split]
+    C --> D[Resample to 4 mm grid<br/>normalize, validity maps]
+    D --> E[Patch sampling]
+    E --> F[3D U-Net training<br/>masked Dice + BCE]
+    F --> G[Sliding-window inference]
+    G --> H[Map back to native PET grid]
+    H --> I[Voxel and lesion metrics<br/>volumes, error panels]
+    D --> J[PET threshold baseline]
+    J --> H
+```
+
 **Inspection** (`petct.data`). Walks a DICOM tree with pydicom, groups objects
 into CT, PT and SEG series, and pairs them by study and frame of reference. It
 checks geometry (orientation, spacing, slice positions), checks that every SEG
@@ -65,25 +79,70 @@ matching. There is also a fixed PET-threshold baseline, per-component volume
 measurement in mL, and an error-analysis step that renders PET/CT slices with
 false positives and false negatives highlighted.
 
-## Results from the smoke run
+## Synthetic demo
 
-Everything below comes from a single test patient with 6 reference lesion
-components, after 2 epochs of CPU training on 8 patches per study. It shows the
-pipeline running end to end, not how well the approach can work.
+`scripts/synthetic_demo.py` runs the whole pipeline without the dataset. It
+builds simple torso phantoms (body, lungs, spine, liver, a bright bladder and
+4 to 8 spherical lesions), puts PET on a 4 mm grid and CT on a 2 mm grid, and
+then uses the same preprocessing, patch sampling, training loop, sliding-window
+inference and metrics as the real experiment. Four phantoms train, one
+validates and one is held out for testing. The default run (20 epochs, seed 7)
+takes about two minutes on a laptop CPU:
 
-| Method | Dice | Recall | Lesions detected | False-positive components |
+```powershell
+.venv\Scripts\python.exe scripts/synthetic_demo.py
+```
+
+<!-- demo-table:start -->
+| Method | Dice | Precision | Recall | Lesions detected | FP components |
+|---|---:|---:|---:|---:|---:|
+| PET threshold (99th percentile) | 0.332 | 0.341 | 0.323 | 4/4 | 1 |
+| U-Net, PET | 0.682 | 0.569 | 0.851 | 4/4 | 1 |
+| U-Net, CT | 0.000 | n/a | 0.000 | 0/4 | 0 |
+| U-Net, PET+CT | 0.674 | 0.539 | 0.898 | 4/4 | 1 |
+<!-- demo-table:end -->
+
+![Synthetic test phantom with reference and predicted outlines](docs/figures/synthetic_demo.png)
+
+The phantoms are easy on purpose, so these numbers only show that the pieces
+fit together. Some of the behaviour is still worth noting. The CT-only model
+finds nothing, because the lesions are only 25 HU denser than the tissue around
+them. The fixed 99th-percentile PET threshold finds every lesion but keeps only
+their hottest cores, and it also picks up the bladder, which is bright but not
+a lesion. In the figure the bladder is the unlabeled blob beside the outlined
+lesion.
+
+## Results on real data (smoke run)
+
+On the real dataset the pipeline has only been run on three patients: one
+each for training, validation and testing, with 2 epochs of CPU training on 8
+patches per study. The test patient has 6 reference lesion components.
+
+<!-- smoke-table:start -->
+| Method | Dice | Recall | Lesions detected | FP components |
 |---|---:|---:|---:|---:|
-| PET threshold (99th percentile) | 0.0015 | 0.74 | 4/6 | 240 |
+| PET threshold (99th percentile) | 0.00149 | 0.74 | 4/6 | 240 |
 | U-Net, PET | 0.00006 | 0.46 | 1/6 | 1091 |
 | U-Net, CT | 0.00006 | 0.46 | 1/6 | 1332 |
 | U-Net, PET+CT | 0.00005 | 0.85 | 1/6 | 0 |
+<!-- smoke-table:end -->
 
 All three networks predict far too much foreground. The PET+CT model's zero
 false-positive count is misleading: it predicts one huge connected region that
-overlaps every lesion. The simple PET threshold beats all of them. Augmentation
-and loss ablations on the PET+CT model made no meaningful difference. Details
-are in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) and
-[docs/ABLATIONS.md](docs/ABLATIONS.md).
+overlaps every lesion. The simple PET threshold beats all of them. Changing the
+loss or adding augmentation on the PET+CT model made no meaningful difference:
+
+<!-- ablation-table:start -->
+| PET+CT variant | Dice | Precision | Recall |
+|---|---:|---:|---:|
+| Dice + BCE, no augmentation | 0.00005 | 0.00002 | 0.85 |
+| Dice + BCE, augmentation | 0.00005 | 0.00002 | 0.86 |
+| Dice only, no augmentation | 0.00006 | 0.00003 | 0.99 |
+<!-- ablation-table:end -->
+
+Details are in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) and
+[docs/ABLATIONS.md](docs/ABLATIONS.md). These tables are written by
+`scripts/update_readme_tables.py` from the saved result files.
 
 Known gaps: SUV is not computed (the PET timing metadata needs manual review
 first), PET/CT alignment has not been fully reviewed, radiomics extraction was
