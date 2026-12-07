@@ -1,0 +1,18 @@
+model:
+  modality: pet_ct
+  channels: [4, 8, 16]
+  strides: [2, 2]
+  patch_size: [32, 32, 32]
+  batch_size: 1
+  epochs: 2
+  learning_rate: 0.001
+  optimizer: adamw
+  loss: dice_bce
+  seed: 42
+loss:
+  name: dice_bce
+device: cpu
+mixed_precision: false
+patience: 5
+min_delta: 0.0
+cpu_threads: 2

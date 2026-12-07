@@ -1,0 +1,3 @@
+# Use Python 3.12 for available JPEG-LS dependency wheels on Windows.
+-r requirements-preprocessing.txt
+highdicom==0.28.1

@@ -1,0 +1,2 @@
+-e .[dev,inspection]
+SimpleITK==2.5.6

@@ -1,0 +1,3 @@
+# Optional synthetic SwinUNETR probe; no second-model training integration.
+-r requirements-model.txt
+einops==0.8.1

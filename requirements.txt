@@ -1,0 +1,2 @@
+# Development environment. Full pinned model environment: requirements.lock.txt
+-e .[dev]

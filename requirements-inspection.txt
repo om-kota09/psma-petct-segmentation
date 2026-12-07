@@ -1,0 +1,2 @@
+# Development and inspection dependencies.
+-e .[dev,inspection]
