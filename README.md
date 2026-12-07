@@ -1,5 +1,7 @@
 # psma-petct-segmentation
 
+[![CI](https://github.com/om-kota09/psma-petct-segmentation/actions/workflows/ci.yml/badge.svg)](https://github.com/om-kota09/psma-petct-segmentation/actions/workflows/ci.yml)
+
 A 3D segmentation pipeline for whole-body PSMA PET/CT, built around one question:
 does adding CT to PET help a network find lesions? The repository covers the full
 path from raw DICOM to per-lesion metrics: series discovery and pairing,
