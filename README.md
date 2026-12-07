@@ -70,8 +70,8 @@ channels and a single logit output. Patches are sampled with a fixed mix of
 lesion-centred and background crops. The loss is a masked Dice + BCE (or Dice
 alone) that ignores invalid voxels. The training engine checkpoints optimizer
 and RNG state and refuses to resume if the code, data fingerprint or config
-has changed. Optional augmentation applies matched spatial and intensity
-transforms to image, mask and validity map together.
+has changed. Optional augmentation shifts every channel and mask by the same
+small offset and jitters PET and CT intensities separately.
 
 **Evaluation** (`petct.evaluation`). Sliding-window inference with Gaussian
 blending, then the probability map is resampled back to the native PET grid
@@ -123,10 +123,10 @@ patches per study. The test patient has 6 reference lesion components.
 <!-- smoke-table:start -->
 | Method | Dice | Recall | Lesions detected | FP components |
 |---|---:|---:|---:|---:|
-| PET threshold (99th percentile) | 0.00149 | 0.74 | 4/6 | 240 |
-| U-Net, PET | 0.00006 | 0.46 | 1/6 | 1091 |
-| U-Net, CT | 0.00006 | 0.46 | 1/6 | 1332 |
-| U-Net, PET+CT | 0.00005 | 0.85 | 1/6 | 0 |
+| PET threshold (99th percentile) | 0.001485 | 0.74 | 4/6 | 240 |
+| U-Net, PET | 0.000059 | 0.46 | 1/6 | 1091 |
+| U-Net, CT | 0.000056 | 0.46 | 1/6 | 1332 |
+| U-Net, PET+CT | 0.000049 | 0.85 | 1/6 | 0 |
 <!-- smoke-table:end -->
 
 All three networks predict far too much foreground. The PET+CT model's zero
@@ -137,13 +137,13 @@ loss or adding augmentation on the PET+CT model made no meaningful difference:
 <!-- ablation-table:start -->
 | PET+CT variant | Dice | Precision | Recall |
 |---|---:|---:|---:|
-| Dice + BCE, no augmentation | 0.00005 | 0.00002 | 0.85 |
-| Dice + BCE, augmentation | 0.00005 | 0.00002 | 0.86 |
-| Dice only, no augmentation | 0.00006 | 0.00003 | 0.99 |
+| Dice + BCE, no augmentation | 0.000049 | 0.000025 | 0.85 |
+| Dice + BCE, augmentation | 0.000050 | 0.000025 | 0.86 |
+| Dice only, no augmentation | 0.000056 | 0.000028 | 0.99 |
 <!-- ablation-table:end -->
 
-Details are in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) and
-[docs/ABLATIONS.md](docs/ABLATIONS.md). These tables are written by
+[docs/RESULTS.md](docs/RESULTS.md) has the full numbers, the error breakdown
+and some likely reasons the models failed. These tables are written by
 `scripts/update_readme_tables.py` from the saved result files.
 
 Known gaps: SUV is not computed (the PET timing metadata needs manual review
@@ -167,21 +167,10 @@ The tests use synthetic DICOM fixtures, so they run without the dataset.
 `pip install --no-deps -e .` for an exact match. Other extras: `swin` for the
 SwinUNETR probe, `audit` for the highdicom mask check.
 
-With a local copy of the data:
-
-```powershell
-$data = 'C:\path\to\PSMA-PET-CT-Lesions-v2\dicom'
-$out  = 'outputs/run1'
-.venv\Scripts\python.exe scripts/inspect_dataset.py --dataset-root $data --output-dir $out --max-studies 3 --validate-pixels --qa-studies 3
-.venv\Scripts\python.exe -m petct.data.splits --pairing-audit "$out/reports/pairing_audit.csv" --output "$out/splits.json" --seed 42 --ratios 0.34 0.33 0.33 --smoke-test
-.venv\Scripts\python.exe -m petct.imaging.preprocess --dataset-root $data --outputs $out --spacing 4 4 4
-.venv\Scripts\python.exe -m petct.training.experiment --dataset-root $data --outputs $out --config configs/core_smoke.yaml --technical-smoke
-```
-
-The native-mask audit step uses a separate Python 3.12 environment for
-highdicom's JPEG-LS support. [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md)
-has the full command list, including the baseline, ablations, volume
-measurement, error analysis and profiling.
+To run on the real data, get a subset as described in
+[docs/DATA.md](docs/DATA.md) and follow the command list in
+[docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md): inspect, split,
+preprocess, audit the reference masks, then train and evaluate.
 
 ## Layout
 
@@ -193,9 +182,10 @@ src/petct/training/      patch sampling, augmentation, losses, training loop
 src/petct/evaluation/    metrics, baseline, volumes, error analysis
 src/petct/visualization/ QA figures
 configs/                 experiment configs
-scripts/                 inspection, profiling, SwinUNETR probe
+scripts/                 inspection, synthetic demo, README tables, profiling,
+                         SwinUNETR probe
 tests/                   pytest suite with synthetic DICOM fixtures
-docs/                    design notes and detailed results per stage
+docs/                    DATA, METHOD, RESULTS, REPRODUCIBILITY
 ```
 
 ## Next steps

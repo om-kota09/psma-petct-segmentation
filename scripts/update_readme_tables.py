@@ -76,7 +76,7 @@ def smoke_table(outputs):
     rows = [
         [
             "PET threshold (99th percentile)",
-            fmt(v["dice"], 5),
+            fmt(v["dice"], 6),
             fmt(v["recall"], 2),
             f"{lesions['matched_components']}/{reference}",
             lesions["false_positives_per_scan"],
@@ -87,7 +87,7 @@ def smoke_table(outputs):
         rows.append(
             [
                 names[key],
-                fmt(row["dice"], 5),
+                fmt(row["dice"], 6),
                 fmt(row["recall"], 2),
                 f"{round(float(row['lesion_sensitivity']) * reference)}/{reference}",
                 row["false_positives_per_scan"],
@@ -112,7 +112,7 @@ def ablation_table(outputs):
     ]
     return table(
         ["PET+CT variant", "Dice", "Precision", "Recall"],
-        [[n, fmt(r["dice"], 5), fmt(r["precision"], 5), fmt(r["recall"], 2)] for n, r in rows],
+        [[n, fmt(r["dice"], 6), fmt(r["precision"], 6), fmt(r["recall"], 2)] for n, r in rows],
     )
 
 

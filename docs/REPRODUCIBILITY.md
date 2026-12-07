@@ -1,136 +1,115 @@
-# Reproducibility guide
+# Reproducing and testing
 
-Run commands from the repository root. Examples use PowerShell and user-supplied
-paths; no developer-specific home directory is required. This guide reproduces
-the implemented technical workflow, not a validated clinical experiment.
+## Environments
 
-## Environment setup
-
-The tested model environment is Windows, Python 3.14.7, CPU PyTorch 2.14.0 and
-MONAI 1.6.0. `requirements.lock.txt` records 37 installed distribution
-versions, including optional einops. It contains no local paths. These are version
-pins, not wheel hashes or a universal cross-platform lock. The runtime torch
-version reports `2.14.0+cpu`; distribution metadata reports `2.14.0`.
-
-For a new clone with Python 3.14 installed:
+The main environment needs Python 3.11–3.14:
 
 ```powershell
-py -3.14 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
-.venv\Scripts\python.exe -m pip install --no-deps -e .
-.venv\Scripts\python.exe -m pip check
-.venv\Scripts\python.exe -m pytest -q
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -e ".[model,dev]"
 ```
 
-Use Python 3.14.7 for the closest environment match. Do not treat a skipped test
-module as validated. The current complete suite has 201 passing tests and no skips.
-Fresh-environment installation from the package index was not retested; the snapshot was verified against the installed environment.
-For looser portable constraints use `pip install -e ".[model,dev]"`; revalidate versions
-and numerical equivalence if they differ.
+The results were produced on Windows with Python 3.14.7, PyTorch 2.14.0 (CPU)
+and MONAI 1.6.0. `requirements.lock.txt` pins those exact versions. These are
+version pins, not hashes, and the lock has only been checked on that platform.
+For the closest match:
 
-The independent DICOM SEG reader uses a separate Python 3.12 environment because
-its JPEG-LS dependencies required that environment on this Windows host:
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
+.venv\Scripts\python.exe -m pip install --no-deps -e .
+```
+
+The independent SEG check uses highdicom, and on Windows highdicom's JPEG-LS
+dependency only had wheels for Python 3.12. It therefore runs in its own
+environment, pinned in `requirements-audit.lock.txt` (or installed loosely
+with `pip install -e ".[audit]"`):
 
 ```powershell
 py -3.12 -m venv outputs/audit_env
 outputs\audit_env\Scripts\python.exe -m pip install -r requirements-audit.lock.txt
 outputs\audit_env\Scripts\python.exe -m pip install --no-deps -e .
-outputs\audit_env\Scripts\python.exe -m pip check
 ```
 
-That historical audit environment was validated with Python 3.12.14. Keep it
-separate from the model environment. Do not overwrite an existing environment
-merely to follow these fresh-setup instructions.
-
-## Data and exact-repeat limits
-
-Acquire complete CT/PT/SEG series from PSMA-PET-CT-Lesions Version 2 following
-[DATA.md](DATA.md), preserving the selected manifest and source provenance outside
-Git. The historical run used three particular studies, not an arbitrary three.
-The selected private/local manifest, imaging and model artifacts are not shipped
-in this repository. Exact historical scores cannot be promised from a fresh clone
-alone. Do not download the entire collection for this smoke workflow.
-
-Inspection creates a random local privacy key at `<outputs>/.privacy_key`. A new
-key changes patient/study tokens and can change seeded split membership. Seed 42
-alone therefore does not reproduce the historical patient assignment. For an
-exact authorized repeat, retain the original key privately alongside the frozen
-split, data manifest, preprocessed outputs and provenance. Never commit the key.
-A fresh workflow below creates a new experiment and may give different results.
-
-Checkpoints also record engine/model/loss source hashes, data fingerprints, runtime
-versions and configuration. Resume requires their agreement. Use the original
-compatible code revision to resume historical checkpoints; do not remove guards
-to force a mismatched resume. A new scientific study requires a separately frozen
-cohort and independent test set; the current case has already been inspected.
-
-## Fresh three-study workflow
-
-Set the dataset path interactively and use an unused output directory. Keep the
-medical data outside the repository. The examples set a variable once so no local
-path is embedded in code.
+## Without the dataset
 
 ```powershell
-$datasetRoot = Read-Host 'Path to the complete three-study Version 2 DICOM subset'
-$runOutputs = 'outputs/reproduction'
-.venv\Scripts\python.exe scripts/inspect_dataset.py --dataset-root "$datasetRoot" --output-dir "$runOutputs" --max-studies 3 --validate-pixels --qa-studies 3
-.venv\Scripts\python.exe -m petct.data.splits --pairing-audit "$runOutputs/reports/pairing_audit.csv" --output "$runOutputs/splits.json" --seed 42 --ratios 0.34 0.33 0.33 --smoke-test
-.venv\Scripts\python.exe -m petct.imaging.preprocess --dataset-root "$datasetRoot" --outputs "$runOutputs" --spacing 4 4 4
-outputs\audit_env\Scripts\python.exe -m petct.evaluation.native_baseline --dataset-root "$datasetRoot" --outputs "$runOutputs" --tcia-v2-complete-tumor-protocol --audit-highdicom
+.venv\Scripts\python.exe -m pytest -q
+.venv\Scripts\python.exe scripts/synthetic_demo.py
+.venv\Scripts\python.exe -m ruff check .
 ```
 
-Review inspection findings and QA before continuing. The annotation-policy flag
-is specific to the reviewed Version 2 tumor protocol; do not apply it to an
-unknown collection or unreviewed SEG semantics. Native baseline independent audit
-must succeed before the training adapter accepts its reference. The 0.34/0.33/0.33
-ratios yield one patient per partition for three eligible patients. The ordinary
-0.7/0.15/0.15 defaults intentionally reject this tiny cohort's empty partitions.
+The test suite builds its own small DICOM files and NumPy volumes, so it needs
+no downloaded data. CI runs the tests, the linter and a short demo run on
+Python 3.11 and 3.13 for every push. The demo is deterministic on a given
+platform. To confirm the README's demo table still matches the code, run
+`scripts/update_readme_tables.py --check` after a full demo run.
 
-Preprocessing retains unknown-annotation validity and records alignment as needing
-review. `--technical-smoke` explicitly acknowledges limited technical evaluation;
-it does not establish research readiness. The main experiment samples its own
-fixed patches and trains/evaluates all three modalities with the same protocol.
-There are no standalone `scripts/train.py` or `scripts/evaluate.py` entry points.
+## With the dataset
+
+Get a subset as described in [DATA.md](DATA.md), then:
 
 ```powershell
-.venv\Scripts\python.exe -m petct.training.experiment --dataset-root "$datasetRoot" --outputs "$runOutputs" --config configs/core_smoke.yaml --technical-smoke
-.venv\Scripts\python.exe -m petct.training.experiment --dataset-root "$datasetRoot" --outputs "$runOutputs" --config configs/core_smoke.yaml --technical-smoke --ablation
+$data = Read-Host 'Path to the DICOM subset'
+$out = 'outputs/run1'
+.venv\Scripts\python.exe scripts/inspect_dataset.py --dataset-root $data --output-dir $out --max-studies 3 --validate-pixels --qa-studies 3
+.venv\Scripts\python.exe -m petct.data.splits --pairing-audit "$out/reports/pairing_audit.csv" --output "$out/splits.json" --seed 42 --ratios 0.34 0.33 0.33 --smoke-test
+.venv\Scripts\python.exe -m petct.imaging.preprocess --dataset-root $data --outputs $out --spacing 4 4 4
+outputs\audit_env\Scripts\python.exe -m petct.evaluation.native_baseline --dataset-root $data --outputs $out --tcia-v2-complete-tumor-protocol --audit-highdicom
+.venv\Scripts\python.exe -m petct.training.experiment --dataset-root $data --outputs $out --config configs/core_smoke.yaml --technical-smoke
+.venv\Scripts\python.exe -m petct.training.experiment --dataset-root $data --outputs $out --config configs/core_smoke.yaml --technical-smoke --ablation
 ```
 
-The core command writes `reports/modality_comparison.csv` and
-`training/core_smoke/{pet,ct,pet_ct}/{best.pt,last.pt,run.json}`. The ablation command
-writes `reports/ablation_comparison.csv` and `training/ablation_smoke/`.
-`best.pt` is selected by validation loss. Append `--resume-experiment` to resume
-compatible checkpoints and repeat evaluation; this is not a new training protocol.
-Different existing comparison results cannot be overwritten.
+Look at the inspection report and QA figures before going past the first
+step. The protocol flag on the baseline step applies only to this collection
+(see [METHOD.md](METHOD.md#10-reference-masks-and-the-threshold-baseline-petctevaluationnative_baseline)),
+and the training step refuses to start until that check has passed.
+`--technical-smoke` is required because three patients are not a real cohort.
 
-## Measurements, error analysis and profiling
-
-These commands operate on completed core runs, preserving prediction hashes:
+Follow-up analyses on a finished run:
 
 ```powershell
-.venv\Scripts\python.exe -m petct.training.experiment --dataset-root "$datasetRoot" --outputs "$runOutputs" --technical-smoke --resume-experiment --quantify
-.venv\Scripts\python.exe -m petct.evaluation.radiomics_readiness --outputs "$runOutputs"
-.venv\Scripts\python.exe -m petct.training.experiment --dataset-root "$datasetRoot" --outputs "$runOutputs" --technical-smoke --resume-experiment --error-analysis
-.venv\Scripts\python.exe scripts/profile_pipeline.py --dataset-root "$datasetRoot" --outputs "$runOutputs"
+.venv\Scripts\python.exe -m petct.training.experiment --dataset-root $data --outputs $out --technical-smoke --resume-experiment --quantify
+.venv\Scripts\python.exe -m petct.evaluation.radiomics_readiness --outputs $out
+.venv\Scripts\python.exe -m petct.training.experiment --dataset-root $data --outputs $out --technical-smoke --resume-experiment --error-analysis
+.venv\Scripts\python.exe scripts/profile_pipeline.py --dataset-root $data --outputs $out
+.venv\Scripts\python.exe scripts/update_readme_tables.py --outputs $out
 ```
 
-Expected artifacts: `reports/lesion_metrics.csv`, `reports/patient_metrics.csv`,
-`reports/radiomic_features.csv` (deferral status only; zero extracted features),
-`error_analysis/{report.json,report.md,*.png}` and `profiling/profile.json`.
-SUV fields remain unavailable. Error analysis and profiling refuse existing output
-directories. Preserve failed/previous attempts rather than deleting evidence.
-Read [PERFORMANCE.md](PERFORMANCE.md) for timing boundaries and NIfTI geometry
-round-trip requirements. The optional synthetic transformer probe is
-separate; see [SECOND_MODEL.md](SECOND_MODEL.md). No transformer was trained.
+Main outputs: `reports/modality_comparison.csv`, `reports/ablation_comparison.csv`,
+`reports/baseline_native.json`, `reports/lesion_metrics.csv`,
+`reports/patient_metrics.csv`, `training/core_smoke/{pet,ct,pet_ct}/` (with
+`best.pt`, `last.pt` and `run.json`), `error_analysis/` and
+`profiling/profile.json`.
 
-## Local validation and limitations
+Most steps refuse to overwrite an existing result that differs from the new
+one, so an earlier run cannot be lost by accident. Use a new `--outputs`
+folder for a new run.
 
-The CLI help was checked for split generation, preprocessing, native
-baseline, core experiments and profiling. An offline pip dry-run confirms all
-37 snapshot pins match the existing installed environment. Lint, formatting and
-whitespace checks pass. No medical data was redownloaded, no original experiment
-was overwritten, and no full new-environment/data rerun is claimed here.
-The last complete suite ran 201 tests. Research reproducibility
-still requires cohort access, annotation/geometry review, adequate training and
-independent scientific validation.
+## Why a fresh clone won't reproduce the exact numbers
+
+The split ranks patients by HMAC tokens, and the HMAC key is random and
+created on first run. A new key gives new tokens, which can change which
+patient lands in which partition, even with seed 42. Exact repetition needs the
+original key, frozen split, data manifest and code revision, and none of those
+are published. Checkpoints also store source-file hashes, so an old checkpoint
+will only resume under the code that created it.
+
+## Test coverage
+
+203 tests, all of which run without the dataset.
+
+| Area | Where | What is checked |
+|---|---|---|
+| Split leakage | `test_splits.py`, `test_experiment.py` | patient, study and series overlap is rejected; frozen splits stay fixed |
+| DICOM inspection | `test_inspection.py` | pairing and references, geometry statuses, PET readiness, privacy tokens, missing SEG not treated as negative |
+| Resampling | `test_preprocess.py` | physical landmarks preserved, flipped orientation, linear vs nearest-neighbour, partial overlap, grid mismatch detection |
+| Patches and augmentation | `test_patches.py`, `test_augmentation.py` | exact ratios, padding, unknown voxels unsupervised, synchronized channels, no wrap-around, determinism |
+| Model and losses | `test_unet.py`, `test_losses.py` | channel order, shapes, gradients, hand-computed loss values, zero gradient in invalid regions |
+| Training engine | `test_engine.py` | resumed run identical to uninterrupted run, early stopping, rejection of changed data or config |
+| Metrics | `test_baseline.py`, `test_lesions.py` | hand-computed confusion counts, null for undefined ratios, 26-connectivity, merges and splits, matching reassignment |
+| Measurements | `test_quantitative.py`, `test_error_analysis.py` | analytic volumes on anisotropic and rotated grids, empty masks, slice selection |
+| Config | `test_config.py` | unknown fields, duplicate YAML keys and unsafe tags are rejected |
+| Demo | `test_synthetic_demo.py` | phantom geometry and an end-to-end mini run |
+
+The suite has not been run with CUDA or mixed precision; it only checks that
+mixed precision is refused on CPU. It also has no line-coverage measurement.
