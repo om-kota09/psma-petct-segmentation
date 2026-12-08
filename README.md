@@ -36,17 +36,16 @@ The Cancer Imaging Archive, 2026. https://doi.org/10.7937/R7EP-3X37
 ## How the pipeline works
 
 ```mermaid
-flowchart LR
-    A[DICOM CT / PT / SEG] --> B[Inspect and pair series]
+flowchart TD
+    A[DICOM CT, PET and SEG] --> B[Inspect, pair and pseudonymize]
     B --> C[Patient-level split]
-    C --> D[Resample to 4 mm grid<br/>normalize, validity maps]
-    D --> E[Patch sampling]
-    E --> F[3D U-Net training<br/>masked Dice + BCE]
-    F --> G[Sliding-window inference]
-    G --> H[Map back to native PET grid]
-    H --> I[Voxel and lesion metrics<br/>volumes, error panels]
-    D --> J[PET threshold baseline]
-    J --> H
+    C --> D[Resample to a 4 mm grid, normalize, validity maps]
+    D --> E[Sample patches and train 3D U-Net with masked Dice + BCE]
+    E --> F[Sliding-window inference]
+    F --> G[Map back to the native PET grid]
+    C --> H[PET threshold baseline on native PET]
+    G --> I[Voxel and lesion metrics, volumes, error panels]
+    H --> I
 ```
 
 **Inspection** (`petct.data`). Walks a DICOM tree with pydicom, groups objects
