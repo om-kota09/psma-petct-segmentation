@@ -14,6 +14,11 @@ patient each for train, validation and test). That run was a smoke test of the
 pipeline, and the models it produced are not good. The question above is still
 open; answering it needs a real cohort and a real training budget.
 
+I built this after my summer 2026 research fellowship at Stanford Medicine.
+The faculty I worked with encouraged me to take it on and suggested the
+problem and the general approach. The code was written on my own time, it is
+independent of Stanford, and it uses only the public dataset described below.
+
 Not for clinical use. This is an educational/research project.
 
 ## Data
