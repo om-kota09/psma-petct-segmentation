@@ -8,9 +8,11 @@ einops==0.8.1
 filelock==3.32.6
 fonttools==4.64.0
 fsspec==2026.7.0
+imageio==2.38.2
 iniconfig==2.3.0
 Jinja2==3.1.6
 kiwisolver==1.5.1
+lazy-loader==0.6
 MarkupSafe==3.0.3
 matplotlib==3.11.1
 monai==1.6.0
@@ -30,10 +32,13 @@ pytest==9.1.1
 python-dateutil==2.9.0.post0
 PyYAML==6.0.3
 ruff==0.16.6
+scikit-image==0.26.0
+scipy==1.18.1
 setuptools==84.0.0
 simpleitk==2.5.6
 six==1.17.0
 sympy==1.14.0
+tifffile==2026.11.26
 torch==2.14.0
 typing-inspection==0.4.4
 typing_extensions==4.16.0
