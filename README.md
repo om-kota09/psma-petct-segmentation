@@ -9,10 +9,16 @@ patient-level splits, resampling onto a shared physical grid, patch-based 3D U-N
 training, sliding-window inference, mapping predictions back to the native PET
 grid, and voxel- and lesion-level evaluation.
 
-It has been run end to end on a deliberately small three-patient subset (one
-patient each for train, validation and test). That run was a smoke test of the
-pipeline, and the models it produced are not good. The question above is still
-open; answering it needs a real cohort and a real training budget.
+In December 2026 I reran it on the whole public dataset: 378 patients
+downloaded, 363 usable after quality checks, and a PET+CT 3D U-Net trained on
+252 of them on a laptop CPU. On 55 held-out test patients the model reaches a
+mean Dice of **0.53** (95% CI 0.45–0.59), against **0.28** for the best
+fixed SUV threshold. It also measures the radiomic features of the lesions it
+finds. Details and limitations are in
+[Results on the full cohort](#results-on-the-full-cohort-december-2026). The
+original three-patient smoke run is kept further down for comparison. Whether
+CT helps PET is still open, because only the PET+CT model was trained at full
+scale.
 
 I built this after my summer 2026 research fellowship at Stanford Medicine.
 The faculty I worked with encouraged me to take it on and suggested the
@@ -118,9 +124,78 @@ their hottest cores, and it also picks up the bladder, which is bright but not
 a lesion. In the figure the bladder is the unlabeled blob beside the outlined
 lesion.
 
-## Results on real data (smoke run)
+## Results on the full cohort (December 2026)
 
-On the real dataset the pipeline has only been run on three patients: one
+**Cohort.** All 378 patients in PSMA-PET-CT-Lesions v2, one CT/PET/SEG study per
+patient (1,134 series, about 75 GB), fetched with
+`scripts/download_tcia_cohort.py`. Patients were split 264 / 57 / 57 into
+train, validation and test before anything else. 15 studies (12 train, 1
+validation, 2 test) failed the repository's own reference-mask audit: their
+SEG references a different study or has inconsistent slice geometry. They were
+excluded rather than repaired, which leaves **252 / 56 / 55**.
+
+**Setup.** PET is converted to body-weight SUV from the DICOM dose and timing
+tags (`petct.imaging.suv`). PET and CT are resampled to 4 mm and cropped to the
+body. The 3D U-Net has channels 16–256 and takes 64³ patches, half of them
+centred on lesions. It was trained for 40 epochs × 250 steps with AdamW and
+masked Dice + BCE on an Intel i7 laptop CPU, which took about 4 hours of
+training time. The checkpoint and both thresholds were chosen on the validation set
+only: model probability 0.4, and SUV 4 for the baseline from a grid of 3–15.
+The test set was scored exactly once, on the native PET grid.
+
+| Validation, mean case Dice | Epoch 5 | 10 | 20 | 30 | 40 |
+|---|---:|---:|---:|---:|---:|
+| U-Net, PET+CT (p = 0.5) | 0.39 | 0.47 | 0.54 | 0.56 | 0.58 |
+
+**Test set (55 patients, 49 with lesions)**
+
+| Method | Mean Dice (95% CI) | Median Dice | Lesions detected | FP components / patient |
+|---|---:|---:|---:|---:|
+| SUV ≥ 4 threshold | 0.28 (0.21–0.35) | 0.18 | 71.6% | 94 |
+| U-Net, PET+CT | **0.53 (0.45–0.59)** | **0.60** | **73.0%** | 38 |
+
+The paired difference is +0.24 Dice (95% CI 0.16–0.32), and the model beats the
+threshold in 37 of 49 patients. The interquartile range of Dice is 0.44–0.73,
+and 7 patients score below 0.2. The CIs come from a patient-level bootstrap.
+Dice is averaged over patients with lesions. Lesions count as detected when
+they overlap at least one predicted 26-connected component.
+
+**Radiomics.** IBSI-style features are computed on the native SUV grid for the
+reference and the predicted masks (`petct.evaluation.radiomics`): shape,
+SUVmax/mean/peak, total lesion uptake, first-order and 3D GLCM texture. On the
+1,115 detected lesions, uptake features agree closely with the reference.
+Volume and shape agree only moderately:
+
+| Feature (matched lesions) | ICC(2,1) | Spearman | Median rel. diff. |
+|---|---:|---:|---:|
+| SUVmax | 0.97 | 0.97 | 0.00 |
+| SUVpeak (1 mL) | 0.93 | 0.98 | 0.00 |
+| SUVmean | 0.90 | 0.89 | 0.15 |
+| GLCM contrast (n = 660) | 0.94 | 0.95 | 0.19 |
+| First-order entropy | 0.78 | 0.89 | 0.10 |
+| Max diameter | 0.63 | 0.65 | 0.20 |
+| Volume | 0.54 | 0.66 | 0.49 |
+| Total lesion uptake | 0.49 | 0.83 | 0.32 |
+
+Per-patient tumour burden is where the model is weakest. False-positive
+components push the median predicted total tumour volume to 51 mL, against
+12 mL in the reference, and the 6 lesion-free test patients still average 28
+false-positive components. Where those components fall anatomically has not
+been reviewed yet. Total
+volume still ranks patients reasonably (ICC 0.94, Spearman 0.73). Lesion count
+and whole-body SUVmean do not (Spearman 0.60 and 0.23).
+
+**Limitations.** This is one seed and one architecture on a CPU budget at 4 mm
+resolution. Validation Dice was still rising slightly at epoch 40. No PET-only
+model was trained at this scale, so this run does not answer the PET vs PET+CT
+question. Aggregate numbers are in
+[results/cohort_2026_12/summary.json](results/cohort_2026_12/summary.json). It
+holds no patient identifiers, and no images derived from the data are
+included.
+
+## Results on real data (smoke run, earlier)
+
+Before the full-cohort run, the pipeline was run on three patients: one
 each for training, validation and testing, with 2 epochs of CPU training on 8
 patches per study. The test patient has 6 reference lesion components.
 
@@ -150,10 +225,10 @@ loss or adding augmentation on the PET+CT model made no meaningful difference:
 and some likely reasons the models failed. These tables are written by
 `scripts/update_readme_tables.py` from the saved result files.
 
-Known gaps: SUV is not computed (the PET timing metadata needs manual review
-first), PET/CT alignment has not been fully reviewed, radiomics extraction was
-deferred, and a SwinUNETR model was only checked with synthetic forward passes,
-never trained.
+Gaps in that smoke run, which the full-cohort run above has since closed: SUV was not
+computed, and radiomics was deferred. Still open: PET/CT alignment has not
+been fully reviewed, and a SwinUNETR model was only checked with synthetic
+forward passes, never trained.
 
 ## Running it
 
@@ -176,6 +251,16 @@ To run on the real data, get a subset as described in
 [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md): inspect, split,
 preprocess, audit the reference masks, then train and evaluate.
 
+The full-cohort run uses these commands. Each one resumes where it stopped:
+
+```powershell
+.venv\Scripts\python.exe scripts\download_tcia_cohort.py --root D:\psma --fetch-inventory
+.venv\Scripts\python.exe scripts\run_cohort.py prepare --root D:\psma --outputs outputs\cohort
+.venv\Scripts\python.exe scripts\run_cohort.py train --run unet_petct --epochs 40 --validate-every 5
+.venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_petct          # tune on validation
+.venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_petct --test   # score test once
+```
+
 ## Layout
 
 ```text
@@ -194,6 +279,7 @@ docs/                    DATA, METHOD, RESULTS, REPRODUCIBILITY
 
 ## Next steps
 
-Train on a proper cohort with an independent test set, give the model a real
-training budget, run multiple seeds, and finish the alignment and SUV reviews
-before drawing any conclusion about PET versus PET+CT.
+Train a PET-only model on the same cohort and split to answer PET versus PET+CT,
+run more seeds, cut the false positives, for example by checking where they
+fall or with post-processing tuned on validation, and train at finer
+resolution on a GPU.

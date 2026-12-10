@@ -214,7 +214,7 @@ def train(config, train_folders, validation_folders, run_dir, resume=True):
                 raise ValueError("Nonfinite training loss")
             loss.backward()
             optimizer.step()
-            losses.append(float(loss))
+            losses.append(loss.item())
         record = {
             "epoch": epoch + 1,
             "train_loss": float(np.mean(losses)),

@@ -1,5 +1,7 @@
 # Results
 
+> **Full-cohort run (December 2026):** 363 usable patients, 252/56/55 split, test mean Dice 0.53 (95% CI 0.45–0.59) against 0.28 for an SUV threshold. That run's results and radiomics agreement are in the [README](../README.md#results-on-the-full-cohort-december-2026) and [results/cohort_2026_12/summary.json](../results/cohort_2026_12/summary.json). The rest of this page describes the earlier three-patient smoke run.
+
 There are two sets of results. The synthetic demo runs on generated phantoms
 and is described in the [README](../README.md#synthetic-demo). This page covers
 the run on real data: three patients from PSMA-PET-CT-Lesions v2, one each for

@@ -1,0 +1,673 @@
+{
+ "dataset": "TCIA PSMA-PET-CT-Lesions v2 (CC BY 4.0)",
+ "run_date": "2026-12-09",
+ "cohort": {
+  "patients_downloaded": 378,
+  "series_downloaded": 1134,
+  "studies_prepared": 363,
+  "excluded": 15,
+  "exclusion_reasons": {
+   "ValueError: Expected one complete CT/PT/SEG study, found 0": 15
+  },
+  "split_counts_before_exclusion": {
+   "test": {
+    "lesion_count": null,
+    "patients": 57,
+    "studies": 57
+   },
+   "train": {
+    "lesion_count": null,
+    "patients": 264,
+    "studies": 264
+   },
+   "validation": {
+    "lesion_count": null,
+    "patients": 57,
+    "studies": 57
+   }
+  }
+ },
+ "model": {
+  "model": {
+   "modality": "pet_ct",
+   "channels": [
+    16,
+    32,
+    64,
+    128,
+    256
+   ],
+   "strides": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "patch_size": [
+    64,
+    64,
+    64
+   ],
+   "batch_size": 4,
+   "epochs": 40,
+   "learning_rate": 0.001,
+   "optimizer": "adamw",
+   "loss": "dice_bce",
+   "seed": 42
+  },
+  "loss": {
+   "name": "dice_bce",
+   "smooth": 1e-05,
+   "dice_weight": 1.0,
+   "bce_weight": 1.0,
+   "alpha": 0.3,
+   "beta": 0.7
+  },
+  "steps_per_epoch": 250,
+  "validate_every": 5,
+  "positive_fraction": 0.5,
+  "workers": 3,
+  "cpu_threads": 8,
+  "window_overlap": 0.25
+ },
+ "training_history": [
+  {
+   "epoch": 1,
+   "train_loss": 1.4763226680755615,
+   "learning_rate": 0.001,
+   "seconds": 1535.3
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.0204564173221589,
+   "learning_rate": 0.0009774716137503495,
+   "seconds": 233.1
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.9322571165561676,
+   "learning_rate": 0.0009548853816214997,
+   "seconds": 256.6
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.84798439848423,
+   "learning_rate": 0.0009322396265394996,
+   "seconds": 437.6
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.7961718722581863,
+   "learning_rate": 0.0009095325760829623,
+   "seconds": 495.8,
+   "mean_case_dice": 0.3877082506714848,
+   "pooled_dice": 0.5117507334196808
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.746577300786972,
+   "learning_rate": 0.0008867623542572073,
+   "seconds": 551.7
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.735441622376442,
+   "learning_rate": 0.0008639269723028191,
+   "seconds": 560.4
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.7058194940090179,
+   "learning_rate": 0.0008410243183934575,
+   "seconds": 567.7
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.6908934165239334,
+   "learning_rate": 0.0008180521460508585,
+   "seconds": 570.4
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.6657843786071104,
+   "learning_rate": 0.000795008061072074,
+   "seconds": 564.9,
+   "mean_case_dice": 0.47481486805521744,
+   "pooled_dice": 0.5723173506580295
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.6773483598232269,
+   "learning_rate": 0.0007718895067235705,
+   "seconds": 433.2
+  },
+  {
+   "epoch": 12,
+   "train_loss": 0.6460948622226715,
+   "learning_rate": 0.0007486937469067589,
+   "seconds": 221.4
+  },
+  {
+   "epoch": 13,
+   "train_loss": 0.6573729903697968,
+   "learning_rate": 0.0007254178469372199,
+   "seconds": 274.5
+  },
+  {
+   "epoch": 14,
+   "train_loss": 0.6243357592821122,
+   "learning_rate": 0.000702058651501696,
+   "seconds": 406.7
+  },
+  {
+   "epoch": 15,
+   "train_loss": 0.6132877916097641,
+   "learning_rate": 0.000678612759258125,
+   "seconds": 356.8,
+   "mean_case_dice": 0.46648873790358986,
+   "pooled_dice": 0.6051814206777887
+  },
+  {
+   "epoch": 16,
+   "train_loss": 0.6355950518846512,
+   "learning_rate": 0.0006550764934180986,
+   "seconds": 240.4
+  },
+  {
+   "epoch": 17,
+   "train_loss": 0.6347114211916923,
+   "learning_rate": 0.0006314458674893553,
+   "seconds": 240.7
+  },
+  {
+   "epoch": 18,
+   "train_loss": 0.6008064890460622,
+   "learning_rate": 0.0006077165451460892,
+   "seconds": 253.7
+  },
+  {
+   "epoch": 19,
+   "train_loss": 0.606390539765358,
+   "learning_rate": 0.0005838837929199803,
+   "seconds": 242.2
+  },
+  {
+   "epoch": 20,
+   "train_loss": 0.6244504797458649,
+   "learning_rate": 0.0005599424240408453,
+   "seconds": 200.1,
+   "mean_case_dice": 0.5375350762284082,
+   "pooled_dice": 0.6544508681494983
+  },
+  {
+   "epoch": 21,
+   "train_loss": 0.613288140118122,
+   "learning_rate": 0.0005358867312681466,
+   "seconds": 251.5
+  },
+  {
+   "epoch": 22,
+   "train_loss": 0.5978083902597428,
+   "learning_rate": 0.0005117104058928822,
+   "seconds": 209.7
+  },
+  {
+   "epoch": 23,
+   "train_loss": 0.589698362827301,
+   "learning_rate": 0.00048740643917899543,
+   "seconds": 202.1
+  },
+  {
+   "epoch": 24,
+   "train_loss": 0.606300704240799,
+   "learning_rate": 0.0004629670012417444,
+   "seconds": 201.4
+  },
+  {
+   "epoch": 25,
+   "train_loss": 0.6019588054418564,
+   "learning_rate": 0.00043838329055408696,
+   "seconds": 201.4,
+   "mean_case_dice": 0.5586903219599587,
+   "pooled_dice": 0.6631246730302485
+  },
+  {
+   "epoch": 26,
+   "train_loss": 0.566620730817318,
+   "learning_rate": 0.0004136453446582762,
+   "seconds": 199.8
+  },
+  {
+   "epoch": 27,
+   "train_loss": 0.592864562589002,
+   "learning_rate": 0.0003887417987987635,
+   "seconds": 201.0
+  },
+  {
+   "epoch": 28,
+   "train_loss": 0.6035172491068821,
+   "learning_rate": 0.0003636595733556942,
+   "seconds": 199.3
+  },
+  {
+   "epoch": 29,
+   "train_loss": 0.5962271619439125,
+   "learning_rate": 0.0003383834619016499,
+   "seconds": 201.7
+  },
+  {
+   "epoch": 30,
+   "train_loss": 0.5852932572364807,
+   "learning_rate": 0.00031289557722833565,
+   "seconds": 202.8,
+   "mean_case_dice": 0.5555473735614842,
+   "pooled_dice": 0.6429360846102494
+  },
+  {
+   "epoch": 31,
+   "train_loss": 0.5658557876944542,
+   "learning_rate": 0.0002871745887492587,
+   "seconds": 200.0
+  },
+  {
+   "epoch": 32,
+   "train_loss": 0.5699925106167794,
+   "learning_rate": 0.00026119464349067857,
+   "seconds": 197.9
+  },
+  {
+   "epoch": 33,
+   "train_loss": 0.5757175898815254,
+   "learning_rate": 0.00023492378861760376,
+   "seconds": 198.7
+  },
+  {
+   "epoch": 34,
+   "train_loss": 0.5738100081682205,
+   "learning_rate": 0.0002083215718655689,
+   "seconds": 196.1
+  },
+  {
+   "epoch": 35,
+   "train_loss": 0.578915131688118,
+   "learning_rate": 0.00018133520731367455,
+   "seconds": 200.4,
+   "mean_case_dice": 0.5787070060729184,
+   "pooled_dice": 0.6851542071031288
+  },
+  {
+   "epoch": 36,
+   "train_loss": 0.5728815311789512,
+   "learning_rate": 0.00015389305166811456,
+   "seconds": 202.5
+  },
+  {
+   "epoch": 37,
+   "train_loss": 0.5605897017717362,
+   "learning_rate": 0.00012589254117941672,
+   "seconds": 208.5
+  },
+  {
+   "epoch": 38,
+   "train_loss": 0.5563624167442321,
+   "learning_rate": 9.71751315111567e-05,
+   "seconds": 215.2
+  },
+  {
+   "epoch": 39,
+   "train_loss": 0.5578094468712806,
+   "learning_rate": 6.746414238367822e-05,
+   "seconds": 215.3
+  },
+  {
+   "epoch": 40,
+   "train_loss": 0.5584182060626616,
+   "learning_rate": 3.615313873979815e-05,
+   "seconds": 226.7,
+   "mean_case_dice": 0.5832614776855766,
+   "pooled_dice": 0.684546901422461
+  }
+ ],
+ "validation": {
+  "model_threshold": 0.4,
+  "suv_threshold": 4.0,
+  "model": {
+   "0.3": {
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.5909955797867339,
+    "median_dice": 0.6598250936998037,
+    "dice_ci95": [
+     0.5379327757693549,
+     0.6412305406124568
+    ],
+    "lesion_sensitivity": 0.7149165848871443,
+    "false_positive_components_per_patient": 39.964285714285715,
+    "mean_precision": 0.5480164702840825,
+    "mean_recall": 0.6816156125361554
+   },
+   "0.4": {
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.5966870186937029,
+    "median_dice": 0.6779431664411367,
+    "dice_ci95": [
+     0.5377143275998958,
+     0.6521273013887979
+    ],
+    "lesion_sensitivity": 0.7173699705593719,
+    "false_positive_components_per_patient": 36.339285714285715,
+    "mean_precision": 0.5952520419838105,
+    "mean_recall": 0.6379133611878808
+   },
+   "0.5": {
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.5885917308776428,
+    "median_dice": 0.652271034996277,
+    "dice_ci95": [
+     0.5284966062847742,
+     0.6449679999093662
+    ],
+    "lesion_sensitivity": 0.7139352306182531,
+    "false_positive_components_per_patient": 32.92857142857143,
+    "mean_precision": 0.634888873821202,
+    "mean_recall": 0.5869127042511695
+   },
+   "0.6": {
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.5723006319540371,
+    "median_dice": 0.6692810457516339,
+    "dice_ci95": [
+     0.5107713547249179,
+     0.6301333502640958
+    ],
+    "lesion_sensitivity": 0.71099116781158,
+    "false_positive_components_per_patient": 30.178571428571427,
+    "mean_precision": 0.6699412464763016,
+    "mean_recall": 0.533466603695439
+   },
+   "0.7": {
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.5477459822431069,
+    "median_dice": 0.6322650733297122,
+    "dice_ci95": [
+     0.484741839490637,
+     0.6061080517196654
+    ],
+    "lesion_sensitivity": 0.704612365063788,
+    "false_positive_components_per_patient": 27.642857142857142,
+    "mean_precision": 0.7020730051555297,
+    "mean_recall": 0.4785155043348624
+   }
+  },
+  "baseline": {
+   "3.0": {
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.1862163894768004,
+    "median_dice": 0.12782540919719407,
+    "dice_ci95": [
+     0.14470758061633937,
+     0.2306231521737572
+    ],
+    "lesion_sensitivity": 0.6324828263002944,
+    "false_positive_components_per_patient": 157.58928571428572,
+    "mean_precision": 0.1256602011568924,
+    "mean_recall": 0.7342531928114315
+   },
+   "4.0": {
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.20044111859333003,
+    "median_dice": 0.14995234565286455,
+    "dice_ci95": [
+     0.15231421675064696,
+     0.25506949348726093
+    ],
+    "lesion_sensitivity": 0.676153091265947,
+    "false_positive_components_per_patient": 79.16071428571429,
+    "mean_precision": 0.15764129207749492,
+    "mean_recall": 0.6093064047476956
+   },
+   "5.0": {
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.18952948806597236,
+    "median_dice": 0.10897787529712927,
+    "dice_ci95": [
+     0.1371819122242346,
+     0.24430997552984007
+    ],
+    "lesion_sensitivity": 0.6408243375858685,
+    "false_positive_components_per_patient": 57.732142857142854,
+    "mean_precision": 0.1736428034644653,
+    "mean_recall": 0.49638025669847174
+   },
+   "6.0": {
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.17308866447819862,
+    "median_dice": 0.09727034004898824,
+    "dice_ci95": [
+     0.12401868914592024,
+     0.22377339150192113
+    ],
+    "lesion_sensitivity": 0.5922473012757605,
+    "false_positive_components_per_patient": 50.67857142857143,
+    "mean_precision": 0.16623311292724802,
+    "mean_recall": 0.406585098385583
+   },
+   "8.0": {
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.14636037756580028,
+    "median_dice": 0.09622524752475248,
+    "dice_ci95": [
+     0.10628503243535259,
+     0.18808640289760936
+    ],
+    "lesion_sensitivity": 0.4730127576054956,
+    "false_positive_components_per_patient": 49.0,
+    "mean_precision": 0.15780288475600288,
+    "mean_recall": 0.28494321404149797
+   },
+   "10.0": {
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.11672679135806893,
+    "median_dice": 0.08077181960960288,
+    "dice_ci95": [
+     0.08312308134714579,
+     0.15188562434628647
+    ],
+    "lesion_sensitivity": 0.39057899901864573,
+    "false_positive_components_per_patient": 55.482142857142854,
+    "mean_precision": 0.16835194096220646,
+    "mean_recall": 0.20424739024918181
+   },
+   "12.0": {
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.09774619634139425,
+    "median_dice": 0.05755739795918367,
+    "dice_ci95": [
+     0.06783973633985163,
+     0.12989931285392362
+    ],
+    "lesion_sensitivity": 0.3056918547595682,
+    "false_positive_components_per_patient": 51.30357142857143,
+    "mean_precision": 0.15432654286449546,
+    "mean_recall": 0.15032511082675326
+   },
+   "15.0": {
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.0822998680317322,
+    "median_dice": 0.028635712824708528,
+    "dice_ci95": [
+     0.05139713886998798,
+     0.11527529635731838
+    ],
+    "lesion_sensitivity": 0.2237487733071639,
+    "false_positive_components_per_patient": 44.375,
+    "mean_precision": 0.1649812900780905,
+    "mean_recall": 0.09887418876067497
+   }
+  }
+ },
+ "test": {
+  "checkpoint_epoch": 40,
+  "model_threshold": 0.4,
+  "suv_threshold": 4.0,
+  "model": {
+   "patients": 55,
+   "patients_with_lesions": 49,
+   "mean_dice": 0.5252190271002941,
+   "median_dice": 0.6008836524300442,
+   "dice_ci95": [
+    0.44976876927744464,
+    0.5940816673717021
+   ],
+   "lesion_sensitivity": 0.7302904564315352,
+   "false_positive_components_per_patient": 37.69090909090909,
+   "mean_precision": 0.5410150421147267,
+   "mean_recall": 0.5945967476646477
+  },
+  "baseline": {
+   "patients": 55,
+   "patients_with_lesions": 49,
+   "mean_dice": 0.28097131182713353,
+   "median_dice": 0.1825172762514748,
+   "dice_ci95": [
+    0.20919662289268312,
+    0.35435022121528564
+   ],
+   "lesion_sensitivity": 0.7157676348547718,
+   "false_positive_components_per_patient": 93.76363636363637,
+   "mean_precision": 0.23815989699323378,
+   "mean_recall": 0.6078660874028842
+  },
+  "patient_feature_agreement": {
+   "total_tumor_volume_ml": {
+    "n": 55,
+    "icc": 0.9383277702257471,
+    "spearman": 0.7332913655176745,
+    "median_relative_difference": 1.6612529002320187
+   },
+   "total_lesion_uptake": {
+    "n": 55,
+    "icc": 0.9745996029751991,
+    "spearman": 0.6817075631486307,
+    "median_relative_difference": 1.1614979372481409
+   },
+   "suv_max": {
+    "n": 55,
+    "icc": 0.2949131616035991,
+    "spearman": 0.3812653048438357,
+    "median_relative_difference": 0.6444520750717133
+   },
+   "suv_mean": {
+    "n": 55,
+    "icc": 0.24513906109688582,
+    "spearman": 0.2295100178183211,
+    "median_relative_difference": 0.27817062970990264
+   },
+   "lesion_count": {
+    "n": 55,
+    "icc": 0.6281373655705839,
+    "spearman": 0.5979500729353108,
+    "median_relative_difference": 7.6
+   }
+  },
+  "lesion_feature_agreement": {
+   "volume_ml": {
+    "n": 1115,
+    "icc": 0.5427418362437378,
+    "spearman": 0.655924658840543,
+    "median_relative_difference": 0.4920634920634921
+   },
+   "suv_max": {
+    "n": 1115,
+    "icc": 0.9687670371742833,
+    "spearman": 0.973530182747747,
+    "median_relative_difference": 0.0
+   },
+   "suv_mean": {
+    "n": 1115,
+    "icc": 0.9020450480454266,
+    "spearman": 0.8922936051064306,
+    "median_relative_difference": 0.14534358696832778
+   },
+   "suv_peak": {
+    "n": 1115,
+    "icc": 0.9330733718084208,
+    "spearman": 0.9769054627274193,
+    "median_relative_difference": 0.0
+   },
+   "total_lesion_uptake": {
+    "n": 1115,
+    "icc": 0.48924977733228087,
+    "spearman": 0.8304405894263407,
+    "median_relative_difference": 0.3233669120001789
+   },
+   "sphericity": {
+    "n": 1115,
+    "icc": 0.3063690125213567,
+    "spearman": 0.6284571062896603,
+    "median_relative_difference": 0.07598369753869968
+   },
+   "max_diameter_mm": {
+    "n": 1115,
+    "icc": 0.6260222252689781,
+    "spearman": 0.6520329957578311,
+    "median_relative_difference": 0.19904561448169625
+   },
+   "first_order_entropy": {
+    "n": 1115,
+    "icc": 0.7831281163611258,
+    "spearman": 0.8876323321815753,
+    "median_relative_difference": 0.10305367957410604
+   },
+   "glcm_joint_entropy": {
+    "n": 660,
+    "icc": 0.7948542995555612,
+    "spearman": 0.8243995338664042,
+    "median_relative_difference": 0.07904549585656964
+   },
+   "glcm_contrast": {
+    "n": 660,
+    "icc": 0.9441202582223747,
+    "spearman": 0.9532630512430811,
+    "median_relative_difference": 0.188989730357505
+   },
+   "glcm_homogeneity": {
+    "n": 660,
+    "icc": 0.8879775483034504,
+    "spearman": 0.9159620599929525,
+    "median_relative_difference": 0.06708198770012591
+   }
+  }
+ },
+ "test_extra": {
+  "paired_dice_difference_mean": 0.24424771527316058,
+  "paired_dice_difference_ci95": [
+   0.16355185796563917,
+   0.324416655888494
+  ],
+  "patients_model_better": 37,
+  "patients_with_lesions": 49,
+  "dice_quartiles": [
+   0.44213001847807826,
+   0.6008836524300442,
+   0.7317535545023697
+  ],
+  "patients_dice_below_0_2": 7,
+  "lesion_free_patients": 6,
+  "lesion_free_mean_fp_components_model": 28.166666666666668,
+  "median_predicted_ttv_ml": 51.00793345684069,
+  "median_reference_ttv_ml": 12.20872813796252
+ }
+}
