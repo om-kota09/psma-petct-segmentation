@@ -192,6 +192,8 @@ question. Aggregate numbers are in
 [results/cohort_2026_12/summary.json](results/cohort_2026_12/summary.json). It
 holds no patient identifiers, and no images derived from the data are
 included.
+The trained checkpoint is attached to the
+[cohort-2026-12 release](https://github.com/om-kota09/psma-petct-segmentation/releases/tag/cohort-2026-12).
 
 ## Results on real data (smoke run, earlier)
 
