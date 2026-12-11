@@ -85,6 +85,47 @@ Most steps refuse to overwrite an existing result that differs from the new
 one, so an earlier run cannot be lost by accident. Use a new `--outputs`
 folder for a new run.
 
+## Full-cohort run (December 2026)
+
+These commands produced the README's full-cohort numbers. Each one can be
+stopped and rerun, and it continues where it left off.
+
+```powershell
+.venv\Scripts\python.exe scripts\download_tcia_cohort.py --root D:\psma --fetch-inventory   # about 75 GB
+.venv\Scripts\python.exe scripts\run_cohort.py prepare --root D:\psma --outputs outputs\cohort
+.venv\Scripts\python.exe scripts\run_cohort.py train --run unet_petct --epochs 40 --steps 250 --validate-every 5
+.venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_petct          # thresholds from validation
+.venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_petct --test   # refuses a second run without --force
+```
+
+`prepare` writes `splits.json` (patient-level, seed 42) and records every
+excluded study in `prepare_failures.json`. Training on an Intel i7 laptop CPU
+took about 4 hours, and the test scoring took about 15 minutes.
+
+### Using the released checkpoint
+
+The [cohort-2026-12 release](https://github.com/om-kota09/psma-petct-segmentation/releases/tag/cohort-2026-12)
+has the trained weights (`unet_petct_epoch40.pt`, SHA-256 in
+`SHA256SUMS.txt`), the run config, the training history and the validation
+tuning. To run it, put the files where `evaluate` expects them:
+
+```text
+outputs/cohort/runs/unet_petct/best.pt                  <- unet_petct_epoch40.pt
+outputs/cohort/runs/unet_petct/config.json              <- unet_petct_config.json
+outputs/cohort/runs/unet_petct/validation_tuning.json   <- unet_petct_validation_tuning.json
+```
+
+With `validation_tuning.json` in place, `evaluate --test` uses the published
+thresholds (model 0.4, SUV 4) rather than tuning new ones.
+
+You can't use this to re-score the same 55 test patients independently. The
+split comes from HMAC tokens under a private local key (see below), so a new
+clone gets a different split, and some of the released model's training
+patients will land in your test set. Scores from that setup are optimistic.
+For an independent number, retrain from scratch on your own split with the
+commands above. The released weights are for running the model, inspecting
+it, or fine-tuning.
+
 ## Why a fresh clone won't reproduce the exact numbers
 
 The split ranks patients by HMAC tokens, and the HMAC key is random and
@@ -96,7 +137,7 @@ will only resume under the code that created it.
 
 ## Test coverage
 
-203 tests, all of which run without the dataset.
+219 tests, all of which run without the dataset.
 
 | Area | Where | What is checked |
 |---|---|---|
@@ -110,6 +151,7 @@ will only resume under the code that created it.
 | Measurements | `test_quantitative.py`, `test_error_analysis.py` | analytic volumes on anisotropic and rotated grids, empty masks, slice selection |
 | Config | `test_config.py` | unknown fields, duplicate YAML keys and unsafe tags are rejected |
 | Demo | `test_synthetic_demo.py` | phantom geometry and an end-to-end mini run |
+| Full cohort | `test_cohort.py`, `test_cohort_helpers.py` | SUV decay and refusal of untrustworthy headers, radiomics on an analytic sphere, ICC and Spearman agreement, missed patients counted as Dice 0, one complete study per patient, patient-level pseudonymous split, body crop |
 
 The suite has not been run with CUDA or mixed precision; it only checks that
 mixed precision is refused on CPU. It also has no line-coverage measurement.
