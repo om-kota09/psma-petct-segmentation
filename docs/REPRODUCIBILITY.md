@@ -132,12 +132,15 @@ The split ranks patients by HMAC tokens, and the HMAC key is random and
 created on first run. A new key gives new tokens, which can change which
 patient lands in which partition, even with seed 42. Exact repetition needs the
 original key, frozen split, data manifest and code revision, and none of those
-are published. Checkpoints also store source-file hashes, so an old checkpoint
-will only resume under the code that created it.
+are published. Checkpoints from the small-run engine (`petct.training`) also
+store source-file hashes, so they only resume under the code that created
+them. Full-cohort runs (`scripts/run_cohort.py train`) resume from `last.pt`
+when the training settings match. Only `--workers` and `--threads` may change
+between a run and its resume.
 
 ## Test coverage
 
-219 tests, all of which run without the dataset.
+222 tests, all of which run without the dataset.
 
 | Area | Where | What is checked |
 |---|---|---|
@@ -151,7 +154,7 @@ will only resume under the code that created it.
 | Measurements | `test_quantitative.py`, `test_error_analysis.py` | analytic volumes on anisotropic and rotated grids, empty masks, slice selection |
 | Config | `test_config.py` | unknown fields, duplicate YAML keys and unsafe tags are rejected |
 | Demo | `test_synthetic_demo.py` | phantom geometry and an end-to-end mini run |
-| Full cohort | `test_cohort.py`, `test_cohort_helpers.py` | SUV decay and refusal of untrustworthy headers, radiomics on an analytic sphere, ICC and Spearman agreement, missed patients counted as Dice 0, one complete study per patient, patient-level pseudonymous split, body crop |
+| Full cohort | `test_cohort.py`, `test_cohort_helpers.py` | SUV decay and refusal of untrustworthy headers, single-modality (PET-only, CT-only) inputs, resume settings, radiomics on an analytic sphere, ICC and Spearman agreement, missed patients counted as Dice 0, one complete study per patient, patient-level pseudonymous split, body crop |
 
 The suite has not been run with CUDA or mixed precision; it only checks that
 mixed precision is refused on CPU. It also has no line-coverage measurement.
