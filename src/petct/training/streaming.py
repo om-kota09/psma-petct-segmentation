@@ -164,6 +164,16 @@ def validate(model, cases, modality, patch, overlap):
     }
 
 
+# Speed-only settings: a run may resume with fewer workers or threads.
+RUNTIME_FIELDS = ("workers", "cpu_threads")
+
+
+def same_run(saved, current):
+    """True when two config dumps differ at most in speed-only settings."""
+    strip = lambda d: {k: v for k, v in d.items() if k not in RUNTIME_FIELDS}  # noqa: E731
+    return strip(saved) == strip(current)
+
+
 def train(config, train_folders, validation_folders, run_dir, resume=True):
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -175,7 +185,7 @@ def train(config, train_folders, validation_folders, run_dir, resume=True):
     state = {"epoch": 0, "history": [], "best": -math.inf}
     if resume and (run_dir / "last.pt").exists():
         saved = torch.load(run_dir / "last.pt", map_location="cpu", weights_only=False)
-        if saved["config"] != config.model_dump():
+        if not same_run(saved["config"], config.model_dump()):
             raise ValueError("Saved run used a different configuration")
         model.load_state_dict(saved["model"])
         optimizer.load_state_dict(saved["optimizer"])

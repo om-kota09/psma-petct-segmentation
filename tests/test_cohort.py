@@ -8,8 +8,16 @@ import torch
 from petct.evaluation.cohort_eval import agreement, icc_a1, patient_features, summarize
 from petct.evaluation.radiomics import lesion_features
 from petct.imaging.suv import suv_factor
-from petct.models.unet import UNetConfig
-from petct.training.streaming import PatchStream, crop, network_inputs
+from petct.models.unet import LesionUNet, UNetConfig
+from petct.training.streaming import (
+    Case,
+    PatchStream,
+    StreamingConfig,
+    crop,
+    network_inputs,
+    predict_volume,
+    same_run,
+)
 
 
 def pet_header(**overrides):
@@ -123,6 +131,41 @@ def test_network_inputs_and_padding():
     assert out[0, 0, 0] == -1 and out[3, 3, 3] == 1
 
 
+def write_case(folder, shape=(24, 24, 24)):
+    import json
+
+    mask = np.zeros(shape, np.uint8)
+    mask[10:13, 10:13, 10:13] = 1
+    arrays = {
+        "suv": np.where(mask, 8, 1).astype(np.float16),
+        "ct": np.full(shape, 40, np.int16),
+        "mask": mask,
+        "annotation_valid": np.ones(shape, np.uint8),
+        "image_valid": np.ones(shape, np.uint8),
+    }
+    for name, array in arrays.items():
+        np.save(folder / f"{name}.npy", array)
+    (folder / "meta.json").write_text(json.dumps({"partition": "validation"}))
+
+
+@pytest.mark.parametrize(("modality", "first"), [("pet", 0.8), ("ct", 0.52)])
+def test_single_modality_runs_use_one_matching_channel(tmp_path, modality, first):
+    x = network_inputs(np.array([[[8.0]]]), np.array([[[40]]]), modality)
+    assert x.shape == (1, 1, 1, 1) and x[0].item() == pytest.approx(first)
+    write_case(tmp_path)
+    config = UNetConfig(modality=modality, channels=[4, 8], strides=[2], patch_size=[16, 16, 16])
+    stream = PatchStream(
+        [tmp_path], config.patch_size, modality, positive_fraction=1.0, augment=False
+    )
+    patch, _, _ = next(iter(stream))
+    assert patch.shape == (1, 16, 16, 16)
+    model = LesionUNet(config)
+    assert model.input_channels == 1
+    probability = predict_volume(model, Case(tmp_path), modality, config.patch_size)
+    assert probability.shape == (24, 24, 24)
+    assert np.all((probability >= 0) & (probability <= 1))
+
+
 def test_patch_stream_yields_lesion_patches(tmp_path):
     import json
 
@@ -146,3 +189,13 @@ def test_patch_stream_yields_lesion_patches(tmp_path):
     x, y, v = next(iter(stream))
     assert x.shape == (2, 16, 16, 16) and y.shape == v.shape == (1, 16, 16, 16)
     assert y.sum() > 0 and x.dtype == torch.float32
+
+
+def test_resume_allows_speed_settings_but_not_training_changes():
+    base = StreamingConfig(model=UNetConfig(modality="pet")).model_dump()
+    lighter = {**base, "workers": 1, "cpu_threads": 2}
+    assert same_run(base, lighter)
+    changed = {**base, "positive_fraction": 0.25}
+    assert not same_run(base, changed)
+    other_model = {**base, "model": {**base["model"], "modality": "pet_ct"}}
+    assert not same_run(base, other_model)
