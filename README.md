@@ -16,9 +16,10 @@ mean Dice of **0.53** (95% CI 0.45–0.59), against **0.28** for the best
 fixed SUV threshold. It also measures the radiomic features of the lesions it
 finds. Details and limitations are in
 [Results on the full cohort](#results-on-the-full-cohort-december-2026). The
-original three-patient smoke run is kept further down for comparison. Whether
-CT helps PET is still open, because only the PET+CT model was trained at full
-scale.
+original three-patient smoke run is kept further down for comparison. A
+PET-only model trained the same way reaches 0.49 on the same test patients.
+CT adds a small, not yet conclusive gain, covered in
+[PET-only vs PET+CT](#pet-only-vs-petct).
 
 I built this after my summer 2026 research fellowship at Stanford Medicine.
 The faculty I worked with encouraged me to take it on and suggested the
@@ -186,14 +187,48 @@ volume still ranks patients reasonably (ICC 0.94, Spearman 0.73). Lesion count
 and whole-body SUVmean do not (Spearman 0.60 and 0.23).
 
 **Limitations.** This is one seed and one architecture on a CPU budget at 4 mm
-resolution. Validation Dice was still rising slightly at epoch 40. No PET-only
-model was trained at this scale, so this run does not answer the PET vs PET+CT
-question. Aggregate numbers are in
+resolution. Validation Dice was still rising slightly at epoch 40. The
+PET-only comparison below is also a single seed. Aggregate numbers are in
 [results/cohort_2026_12/summary.json](results/cohort_2026_12/summary.json). It
 holds no patient identifiers, and no images derived from the data are
 included.
 The trained checkpoint is attached to the
 [cohort-2026-12 release](https://github.com/om-kota09/psma-petct-segmentation/releases/tag/cohort-2026-12).
+
+### PET-only vs PET+CT
+
+After the PET+CT run, a second model was trained with the PET channel only.
+The cohort, split, architecture, 40 × 250-step schedule and tuning procedure
+were the same. Only the data-loader worker and thread counts were lower, to keep
+the laptop cool, and those do not change the training.
+Validation again picked the epoch-40 checkpoint and a probability threshold of
+0.4, where its validation Dice was 0.54, against 0.60 for PET+CT. The test set
+was then scored once.
+
+| Validation, mean case Dice (p = 0.5) | Epoch 5 | 10 | 20 | 30 | 40 |
+|---|---:|---:|---:|---:|---:|
+| U-Net, PET only | 0.00 | 0.30 | 0.48 | 0.50 | 0.52 |
+| U-Net, PET+CT | 0.39 | 0.47 | 0.54 | 0.56 | 0.58 |
+
+The PET-only score of 0.00 at epoch 5 is not a failure. Its probabilities had
+not yet passed 0.5 at that point.
+
+| Test set (same 55 patients) | Mean Dice (95% CI) | Median Dice | Lesions detected | FP components / patient |
+|---|---:|---:|---:|---:|
+| SUV ≥ 4 threshold | 0.28 (0.21–0.35) | 0.18 | 71.6% | 94 |
+| U-Net, PET only | 0.49 (0.42–0.56) | 0.52 | 62.2% | 34 |
+| U-Net, PET+CT | **0.53 (0.45–0.59)** | **0.60** | **73.0%** | 38 |
+
+Paired over the 49 patients with lesions, PET+CT is higher by 0.03 Dice
+(95% CI −0.01 to 0.08) and better in 33 patients, against 12 for PET only,
+with 4 ties. The interval includes zero, so CT gives a consistent but small
+edge that this single-seed run cannot confirm. The clearer difference is in
+detection: PET+CT finds 73% of reference lesions, against 62% for PET only.
+Adding CT also roughly doubles agreement on lesion size. On matched lesions,
+volume ICC is 0.54 against 0.29 and maximum diameter 0.63 against 0.30.
+Uptake features agree well with both models: SUVmax ICC is 0.97 for PET+CT
+and 0.93 for PET only. Both models leave about 28 false-positive components
+in each lesion-free patient, so CT does not fix the false positives.
 
 ## Results on real data (smoke run, earlier)
 
@@ -261,6 +296,7 @@ The full-cohort run uses these commands. Each one resumes where it stopped:
 .venv\Scripts\python.exe scripts\run_cohort.py train --run unet_petct --epochs 40 --validate-every 5
 .venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_petct          # tune on validation
 .venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_petct --test   # score test once
+.venv\Scripts\python.exe scripts\run_cohort.py train --run unet_pet --modality pet --epochs 40 --validate-every 5   # PET-only comparison
 ```
 
 ## Layout
@@ -281,7 +317,7 @@ docs/                    DATA, METHOD, RESULTS, REPRODUCIBILITY
 
 ## Next steps
 
-Train a PET-only model on the same cohort and split to answer PET versus PET+CT,
-run more seeds, cut the false positives, for example by checking where they
+Run more seeds of both the PET-only and PET+CT models to settle whether the
+small CT gain is real, cut the false positives, for example by checking where they
 fall or with post-processing tuned on validation, and train at finer
 resolution on a GPU.

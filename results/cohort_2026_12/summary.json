@@ -669,5 +669,160 @@
   "lesion_free_mean_fp_components_model": 28.166666666666668,
   "median_predicted_ttv_ml": 51.00793345684069,
   "median_reference_ttv_ml": 12.20872813796252
+ },
+ "pet_only": {
+  "note": "Second pre-specified model: same cohort, split, architecture and schedule, PET channel only. Trained after the PET+CT run; test set scored once.",
+  "validation_mean_case_dice_by_epoch_p05": {
+   "5": 0.0,
+   "10": 0.29657470736245906,
+   "15": 0.439150620068787,
+   "20": 0.48398801035867517,
+   "25": 0.5002633432644948,
+   "30": 0.4990754102118686,
+   "35": 0.5150197535134222,
+   "40": 0.5184896875539772
+  },
+  "checkpoint_epoch": 40,
+  "model_threshold": 0.4,
+  "validation_at_threshold": {
+   "patients": 56,
+   "patients_with_lesions": 53,
+   "mean_dice": 0.5370172440944139,
+   "median_dice": 0.6200599395939501,
+   "dice_ci95": [
+    0.4723547599804969,
+    0.5951800552567217
+   ],
+   "lesion_sensitivity": 0.57801766437684,
+   "false_positive_components_per_patient": 31.446428571428573,
+   "mean_precision": 0.5312164283457315,
+   "mean_recall": 0.5919096990152282
+  },
+  "test": {
+   "patients": 55,
+   "patients_with_lesions": 49,
+   "mean_dice": 0.49097061390737096,
+   "median_dice": 0.5189701448026773,
+   "dice_ci95": [
+    0.41940443417566653,
+    0.5591233321133696
+   ],
+   "lesion_sensitivity": 0.6224066390041494,
+   "false_positive_components_per_patient": 34.0,
+   "mean_precision": 0.5184463559867586,
+   "mean_recall": 0.5495914402449761
+  },
+  "lesion_feature_agreement": {
+   "volume_ml": {
+    "n": 1068,
+    "icc": 0.2851554402365878,
+    "spearman": 0.557587138801412,
+    "median_relative_difference": 0.6684790449046113
+   },
+   "suv_max": {
+    "n": 1068,
+    "icc": 0.9306385706314527,
+    "spearman": 0.9260531064842256,
+    "median_relative_difference": 0.0
+   },
+   "suv_mean": {
+    "n": 1068,
+    "icc": 0.8731468245303136,
+    "spearman": 0.8663966883540167,
+    "median_relative_difference": 0.16613847977648308
+   },
+   "suv_peak": {
+    "n": 1068,
+    "icc": 0.8811640771996081,
+    "spearman": 0.9261812804098544,
+    "median_relative_difference": 0.0
+   },
+   "total_lesion_uptake": {
+    "n": 1068,
+    "icc": 0.32393674874973344,
+    "spearman": 0.7436363887191514,
+    "median_relative_difference": 0.46493474594403356
+   },
+   "sphericity": {
+    "n": 1068,
+    "icc": 0.32750837900992863,
+    "spearman": 0.5175803035003051,
+    "median_relative_difference": 0.10735126798497915
+   },
+   "max_diameter_mm": {
+    "n": 1068,
+    "icc": 0.29678755722928474,
+    "spearman": 0.5383855961219141,
+    "median_relative_difference": 0.3087872301173026
+   },
+   "first_order_entropy": {
+    "n": 1068,
+    "icc": 0.7176163254860645,
+    "spearman": 0.8242483277168974,
+    "median_relative_difference": 0.11952316224787865
+   },
+   "glcm_joint_entropy": {
+    "n": 645,
+    "icc": 0.6381711915755365,
+    "spearman": 0.7133537482760606,
+    "median_relative_difference": 0.10545628716191001
+   },
+   "glcm_contrast": {
+    "n": 645,
+    "icc": 0.9207561026511032,
+    "spearman": 0.9300004695990224,
+    "median_relative_difference": 0.2125919198793161
+   },
+   "glcm_homogeneity": {
+    "n": 645,
+    "icc": 0.8661234974035266,
+    "spearman": 0.8855355282483781,
+    "median_relative_difference": 0.06907022948851622
+   }
+  },
+  "patient_feature_agreement": {
+   "total_tumor_volume_ml": {
+    "n": 55,
+    "icc": 0.9359522289951837,
+    "spearman": 0.720368341551182,
+    "median_relative_difference": 2.0401069518716577
+   },
+   "total_lesion_uptake": {
+    "n": 55,
+    "icc": 0.9610599942064009,
+    "spearman": 0.6750294641715326,
+    "median_relative_difference": 1.7556397508458397
+   },
+   "suv_max": {
+    "n": 55,
+    "icc": 0.5730789497860262,
+    "spearman": 0.541431386797263,
+    "median_relative_difference": 0.4034871814868574
+   },
+   "suv_mean": {
+    "n": 55,
+    "icc": 0.36624183470694127,
+    "spearman": 0.21860847246111234,
+    "median_relative_difference": 0.20842120442254242
+   },
+   "lesion_count": {
+    "n": 55,
+    "icc": 0.5411595588326009,
+    "spearman": 0.5620520670750941,
+    "median_relative_difference": 6.0
+   }
+  },
+  "paired_vs_petct": {
+   "patients_with_lesions": 49,
+   "mean_dice_difference_petct_minus_pet": 0.034248413192923155,
+   "difference_ci95": [
+    -0.008883457306779093,
+    0.07591950767680952
+   ],
+   "bootstrap": "patient-level, 2000 resamples, seed 0",
+   "petct_better": 33,
+   "pet_better": 12,
+   "ties": 4
+  }
  }
 }

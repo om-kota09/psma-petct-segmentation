@@ -96,6 +96,9 @@ stopped and rerun, and it continues where it left off.
 .venv\Scripts\python.exe scripts\run_cohort.py train --run unet_petct --epochs 40 --steps 250 --validate-every 5
 .venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_petct          # thresholds from validation
 .venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_petct --test   # refuses a second run without --force
+.venv\Scripts\python.exe scripts\run_cohort.py train --run unet_pet --modality pet --epochs 40 --steps 250 --validate-every 5
+.venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_pet
+.venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_pet --test
 ```
 
 `prepare` writes `splits.json` (patient-level, seed 42) and records every
