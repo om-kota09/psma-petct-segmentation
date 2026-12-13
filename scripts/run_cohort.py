@@ -6,6 +6,8 @@
   evaluate  pick thresholds on validation, then score the test patients once
             on the native PET grid, with an SUV-threshold baseline and
             radiomic-feature agreement
+  postprocess  pick a minimum component volume and SUVmax floor on
+            validation, then score the test patients once with them
 
 The dataset stays outside the repo. Outputs go under --outputs.
 """
@@ -27,6 +29,7 @@ from petct.evaluation.cohort_eval import (
     LESION_FEATURES,
     agreement,
     case_scores,
+    filter_components,
     matched_lesion_pairs,
     native_probability,
     native_reference,
@@ -38,6 +41,12 @@ from petct.training.streaming import StreamingConfig, train
 
 MODEL_THRESHOLDS = (0.3, 0.4, 0.5, 0.6, 0.7)
 SUV_THRESHOLDS = (3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 15.0)
+MIN_VOLUMES_ML = (0.0, 0.1, 0.25, 0.5, 1.0, 2.0)
+MIN_SUVMAX = (0.0, 3.0, 4.0, 5.0, 6.0, 8.0)
+# Fixed before tuning: keep validation Dice within 0.01 and lesion sensitivity
+# within 0.02 of the unfiltered model, then take the fewest false positives.
+DICE_TOLERANCE = 0.01
+SENSITIVITY_TOLERANCE = 0.02
 
 
 def downloaded(folder):
@@ -236,6 +245,96 @@ def command_evaluate(args):
     print(json.dumps({k: result[k] for k in ("model", "baseline")}, indent=1), flush=True)
 
 
+def choose_filter(summaries):
+    """Pick the filter setting by the rule fixed in DICE/SENSITIVITY_TOLERANCE."""
+    plain = summaries[(0.0, 0.0)]
+    allowed = [
+        key
+        for key, s in summaries.items()
+        if s["mean_dice"] >= plain["mean_dice"] - DICE_TOLERANCE
+        and s["lesion_sensitivity"] >= plain["lesion_sensitivity"] - SENSITIVITY_TOLERANCE
+    ]
+    return min(
+        allowed,
+        key=lambda k: (
+            summaries[k]["false_positive_components_per_patient"],
+            -summaries[k]["mean_dice"],
+            k,
+        ),
+    )
+
+
+def scored_cases(args, model, config, partition, settings, t_model):
+    """Score every filter setting on one partition, one inference per patient."""
+    rows = {key: [] for key in settings}
+    for folder in partition_folders(args.outputs, partition):
+        suv_image, mask_image, known_image = native_reference(folder)
+        suv = sitk.GetArrayFromImage(suv_image)
+        target = sitk.GetArrayFromImage(mask_image)
+        known = sitk.GetArrayFromImage(known_image)
+        spacing = spacing_zyx(mask_image)
+        probability = native_probability(
+            model, folder, config.model.modality, config.model.patch_size, mask_image
+        )
+        prediction = (probability >= t_model).astype(np.uint8)
+        for key in settings:
+            kept = filter_components(prediction, suv, spacing, *key)
+            rows[key].append({"case": folder.name, **case_scores(kept, target, known)})
+        print(partition, folder.name, flush=True)
+    return rows
+
+
+def command_postprocess(args):
+    torch.set_num_threads(args.threads)
+    run_dir = args.outputs / "runs" / args.run
+    model, config, _ = load_model(run_dir)
+    tuning = json.loads((run_dir / "validation_tuning.json").read_text(encoding="utf-8"))
+    t_model = float(tuning["model_threshold"])
+    tuning_path = run_dir / "postprocess_tuning.json"
+    if tuning_path.exists():
+        chosen = tuple(json.loads(tuning_path.read_text(encoding="utf-8"))["chosen"])
+    else:
+        grid = [(v, s) for v in MIN_VOLUMES_ML for s in MIN_SUVMAX]
+        rows = scored_cases(args, model, config, "validation", grid, t_model)
+        summaries = {key: summarize(r) for key, r in rows.items()}
+        chosen = choose_filter(summaries)
+        tuning_path.write_text(
+            json.dumps(
+                {
+                    "model_threshold": t_model,
+                    "rule": f"validation Dice within {DICE_TOLERANCE} and lesion sensitivity "
+                    f"within {SENSITIVITY_TOLERANCE} of unfiltered; fewest FP components",
+                    "chosen": list(chosen),
+                    "settings": [
+                        {"min_volume_ml": v, "min_suvmax": s, **summaries[(v, s)]} for v, s in grid
+                    ],
+                },
+                indent=1,
+            ),
+            encoding="utf-8",
+        )
+    print(json.dumps({"min_volume_ml": chosen[0], "min_suvmax": chosen[1]}), flush=True)
+    if not args.test:
+        return
+    result_path = run_dir / "test_postprocess.json"
+    if result_path.exists() and not args.force:
+        raise SystemExit(f"{result_path} exists: the test set has already been scored")
+    if chosen == (0.0, 0.0):
+        raise SystemExit("validation chose no filtering; nothing new to score on test")
+    rows = scored_cases(args, model, config, "test", [(0.0, 0.0), chosen], t_model)
+    result = {
+        "model_threshold": t_model,
+        "min_volume_ml": chosen[0],
+        "min_suvmax": chosen[1],
+        "unfiltered": summarize(rows[(0.0, 0.0)]),
+        "filtered": summarize(rows[chosen]),
+        "cases_unfiltered": rows[(0.0, 0.0)],
+        "cases_filtered": rows[chosen],
+    }
+    result_path.write_text(json.dumps(result, indent=1, default=float), encoding="utf-8")
+    print(json.dumps({k: result[k] for k in ("unfiltered", "filtered")}, indent=1), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -265,10 +364,20 @@ def main():
     evaluate.add_argument("--run", required=True)
     evaluate.add_argument("--test", action="store_true", help="score the held-out test set")
     evaluate.add_argument("--force", action="store_true", help="rescore an already-scored test set")
+    post = sub.add_parser("postprocess")
+    post.add_argument("--outputs", type=Path, default=Path("outputs/cohort"))
+    post.add_argument("--run", required=True)
+    post.add_argument("--test", action="store_true", help="score the held-out test set")
+    post.add_argument("--force", action="store_true", help="rescore an already-scored test set")
+    post.add_argument("--threads", type=int, default=4)
     args = parser.parse_args()
-    {"prepare": command_prepare, "train": command_train, "evaluate": command_evaluate}[
-        args.command
-    ](args)
+    commands = {
+        "prepare": command_prepare,
+        "train": command_train,
+        "evaluate": command_evaluate,
+        "postprocess": command_postprocess,
+    }
+    commands[args.command](args)
 
 
 if __name__ == "__main__":

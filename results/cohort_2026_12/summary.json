@@ -824,5 +824,112 @@
    "pet_better": 12,
    "ties": 4
   }
+ },
+ "petct_postprocessing": {
+  "note": "Components of the PET+CT prediction dropped below a minimum volume and/or SUVmax floor. Grid and selection rule fixed before tuning; chosen on validation only; test scored once.",
+  "grid": {
+   "min_volume_ml": [
+    0.0,
+    0.1,
+    0.25,
+    0.5,
+    1.0,
+    2.0
+   ],
+   "min_suvmax": [
+    0.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    8.0
+   ]
+  },
+  "rule": "validation Dice within 0.01 and lesion sensitivity within 0.02 of unfiltered; fewest FP components",
+  "chosen": {
+   "min_volume_ml": 0.0,
+   "min_suvmax": 3.0
+  },
+  "validation": {
+   "unfiltered": {
+    "min_volume_ml": 0.0,
+    "min_suvmax": 0.0,
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.5966870186937029,
+    "median_dice": 0.6779431664411367,
+    "dice_ci95": [
+     0.5377143275998958,
+     0.6521273013887979
+    ],
+    "lesion_sensitivity": 0.7173699705593719,
+    "false_positive_components_per_patient": 36.339285714285715,
+    "mean_precision": 0.5952520419838105,
+    "mean_recall": 0.6379133611878808
+   },
+   "filtered": {
+    "min_volume_ml": 0.0,
+    "min_suvmax": 3.0,
+    "patients": 56,
+    "patients_with_lesions": 53,
+    "mean_dice": 0.5939463231962211,
+    "median_dice": 0.6892733564013841,
+    "dice_ci95": [
+     0.5332137223694663,
+     0.6508170670234167
+    ],
+    "lesion_sensitivity": 0.6992149165848871,
+    "false_positive_components_per_patient": 27.035714285714285,
+    "mean_precision": 0.5987264480350709,
+    "mean_recall": 0.6330477389962644
+   }
+  },
+  "test": {
+   "unfiltered": {
+    "patients": 55,
+    "patients_with_lesions": 49,
+    "mean_dice": 0.5252190271002941,
+    "median_dice": 0.6008836524300442,
+    "dice_ci95": [
+     0.44976876927744464,
+     0.5940816673717021
+    ],
+    "lesion_sensitivity": 0.7302904564315352,
+    "false_positive_components_per_patient": 37.69090909090909,
+    "mean_precision": 0.5410150421147267,
+    "mean_recall": 0.5945967476646477
+   },
+   "filtered": {
+    "patients": 55,
+    "patients_with_lesions": 49,
+    "mean_dice": 0.5333128673738582,
+    "median_dice": 0.6138125440451022,
+    "dice_ci95": [
+     0.45694672539867254,
+     0.6018497961753784
+    ],
+    "lesion_sensitivity": 0.7143845089903181,
+    "false_positive_components_per_patient": 27.363636363636363,
+    "mean_precision": 0.5662832009919261,
+    "mean_recall": 0.5936823852600023
+   },
+   "paired_dice_difference": 0.008093840273564062,
+   "paired_dice_ci95": [
+    0.0010024264915792032,
+    0.01825713880313763
+   ],
+   "dice_up": 21,
+   "dice_down": 8,
+   "paired_fp_difference_per_patient": -10.327272727272728,
+   "paired_fp_ci95": [
+    -12.600454545454545,
+    -8.25409090909091
+   ],
+   "lesion_free_fp_per_patient": {
+    "unfiltered": 28.166666666666668,
+    "filtered": 18.5
+   },
+   "bootstrap": "patient-level, 2000 resamples, seed 0"
+  }
  }
 }

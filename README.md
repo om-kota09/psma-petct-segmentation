@@ -186,6 +186,26 @@ been reviewed yet. Total
 volume still ranks patients reasonably (ICC 0.94, Spearman 0.73). Lesion count
 and whole-body SUVmean do not (Spearman 0.60 and 0.23).
 
+**Post-processing for false positives.** A simple filter drops predicted
+components below a minimum volume or SUVmax. Before tuning, a grid was fixed:
+volume 0–2 mL × SUVmax 0–8, 36 settings. A selection rule was fixed too: stay
+within 0.01 validation Dice and 2 points of lesion sensitivity of the
+unfiltered model, then take the fewest false positives. On validation the rule
+picked SUVmax ≥ 3 with no volume floor. Any stronger filter lost too many
+real, small or faint lesions; a 1 mL floor, for example, dropped validation
+sensitivity from 72% to 55%. The test set was then scored once:
+
+| Test set (55 patients) | Mean Dice (95% CI) | Median Dice | Lesions detected | FP components / patient |
+|---|---:|---:|---:|---:|
+| U-Net, PET+CT | 0.53 (0.45–0.59) | 0.60 | 73.0% | 37.7 |
+| U-Net, PET+CT + SUVmax ≥ 3 filter | 0.53 (0.46–0.60) | 0.61 | 71.4% | 27.4 |
+
+Paired over patients, the filter removes 10.3 false-positive components per
+patient (95% CI 8.3–12.6). In the 6 lesion-free patients they fall from 28 to
+19. Dice changes by +0.008 (95% CI 0.001–0.018), at the cost of 1.6 points of
+lesion sensitivity. This trims the false positives but does not solve them.
+Most of the remaining false positives are hot enough to pass the floor.
+
 **Limitations.** This is one seed and one architecture on a CPU budget at 4 mm
 resolution. Validation Dice was still rising slightly at epoch 40. The
 PET-only comparison below is also a single seed. Aggregate numbers are in
@@ -297,6 +317,8 @@ The full-cohort run uses these commands. Each one resumes where it stopped:
 .venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_petct          # tune on validation
 .venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_petct --test   # score test once
 .venv\Scripts\python.exe scripts\run_cohort.py train --run unet_pet --modality pet --epochs 40 --validate-every 5   # PET-only comparison
+.venv\Scripts\python.exe scripts\run_cohort.py postprocess --run unet_petct          # tune FP filter on validation
+.venv\Scripts\python.exe scripts\run_cohort.py postprocess --run unet_petct --test   # score it on test once
 ```
 
 ## Layout
@@ -318,6 +340,6 @@ docs/                    DATA, METHOD, RESULTS, REPRODUCIBILITY
 ## Next steps
 
 Run more seeds of both the PET-only and PET+CT models to settle whether the
-small CT gain is real, cut the false positives, for example by checking where they
-fall or with post-processing tuned on validation, and train at finer
+small CT gain is real, cut the false positives further, for example by checking
+where the ones that survive the SUV floor fall anatomically, and train at finer
 resolution on a GPU.

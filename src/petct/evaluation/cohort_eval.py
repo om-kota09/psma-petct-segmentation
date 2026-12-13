@@ -11,6 +11,7 @@ import math
 
 import numpy as np
 import SimpleITK as sitk
+from scipy import ndimage
 from scipy.stats import spearmanr
 
 from petct.evaluation.baseline import voxel_metrics
@@ -42,6 +43,24 @@ def native_probability(model, folder, modality, patch, reference):
         image, reference, sitk.Transform(3, sitk.sitkIdentity), sitk.sitkLinear, 0.0
     )
     return sitk.GetArrayFromImage(mapped)
+
+
+def filter_components(prediction, suv, spacing_zyx, min_volume_ml=0.0, min_suvmax=0.0):
+    """Keep predicted 26-connected components at least min_volume_ml large whose
+    SUVmax reaches min_suvmax. Both floors are chosen on validation patients."""
+    prediction = (np.asarray(prediction) > 0).astype(np.uint8)
+    if min_volume_ml <= 0 and min_suvmax <= 0:
+        return prediction
+    labels = components(prediction)
+    count = int(labels.max(initial=0))
+    if count == 0:
+        return prediction
+    voxel_ml = float(np.prod(spacing_zyx)) / 1000.0
+    volumes = np.bincount(labels.ravel(), minlength=count + 1)[1:] * voxel_ml
+    peaks = np.asarray(ndimage.maximum(suv, labels, index=np.arange(1, count + 1)))
+    keep = np.zeros(count + 1, bool)
+    keep[1:] = (volumes >= min_volume_ml) & (peaks >= min_suvmax)
+    return keep[labels].astype(np.uint8)
 
 
 def case_scores(prediction, target, known):

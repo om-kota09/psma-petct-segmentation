@@ -99,6 +99,8 @@ stopped and rerun, and it continues where it left off.
 .venv\Scripts\python.exe scripts\run_cohort.py train --run unet_pet --modality pet --epochs 40 --steps 250 --validate-every 5
 .venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_pet
 .venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_pet --test
+.venv\Scripts\python.exe scripts\run_cohort.py postprocess --run unet_petct --threads 4
+.venv\Scripts\python.exe scripts\run_cohort.py postprocess --run unet_petct --test --threads 4
 ```
 
 `prepare` writes `splits.json` (patient-level, seed 42) and records every
@@ -143,7 +145,7 @@ between a run and its resume.
 
 ## Test coverage
 
-222 tests, all of which run without the dataset.
+228 tests, all of which run without the dataset.
 
 | Area | Where | What is checked |
 |---|---|---|
@@ -157,7 +159,7 @@ between a run and its resume.
 | Measurements | `test_quantitative.py`, `test_error_analysis.py` | analytic volumes on anisotropic and rotated grids, empty masks, slice selection |
 | Config | `test_config.py` | unknown fields, duplicate YAML keys and unsafe tags are rejected |
 | Demo | `test_synthetic_demo.py` | phantom geometry and an end-to-end mini run |
-| Full cohort | `test_cohort.py`, `test_cohort_helpers.py` | SUV decay and refusal of untrustworthy headers, single-modality (PET-only, CT-only) inputs, resume settings, radiomics on an analytic sphere, ICC and Spearman agreement, missed patients counted as Dice 0, one complete study per patient, patient-level pseudonymous split, body crop |
+| Full cohort | `test_cohort.py`, `test_cohort_helpers.py`, `test_postprocess.py` | SUV decay and refusal of untrustworthy headers, single-modality (PET-only, CT-only) inputs, resume settings, radiomics on an analytic sphere, ICC and Spearman agreement, missed patients counted as Dice 0, one complete study per patient, patient-level pseudonymous split, body crop, false-positive component filter and its selection rule |
 
 The suite has not been run with CUDA or mixed precision; it only checks that
 mixed precision is refused on CPU. It also has no line-coverage measurement.
