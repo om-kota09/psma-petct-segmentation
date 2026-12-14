@@ -2,24 +2,35 @@
 
 [![CI](https://github.com/om-kota09/psma-petct-segmentation/actions/workflows/ci.yml/badge.svg)](https://github.com/om-kota09/psma-petct-segmentation/actions/workflows/ci.yml)
 
-A 3D segmentation pipeline for whole-body PSMA PET/CT, built around one question:
-does adding CT to PET help a network find lesions? The repository covers the full
-path from raw DICOM to per-lesion metrics: series discovery and pairing,
-patient-level splits, resampling onto a shared physical grid, patch-based 3D U-Net
-training, sliding-window inference, mapping predictions back to the native PET
-grid, and voxel- and lesion-level evaluation.
+A 3D U-Net that finds and outlines prostate cancer lesions on whole-body PSMA
+PET/CT, with the full path from raw DICOM to per-lesion metrics and radiomic
+features. The project asks one question: does adding CT to PET help the network
+find lesions?
 
-In December 2026 I reran it on the whole public dataset: 378 patients
-downloaded, 363 usable after quality checks, and a PET+CT 3D U-Net trained on
-252 of them on a laptop CPU. On 55 held-out test patients the model reaches a
-mean Dice of **0.53** (95% CI 0.45–0.59), against **0.28** for the best
-fixed SUV threshold. It also measures the radiomic features of the lesions it
-finds. Details and limitations are in
-[Results on the full cohort](#results-on-the-full-cohort-december-2026). The
-original three-patient smoke run is kept further down for comparison. A
-PET-only model trained the same way reaches 0.49 on the same test patients.
-CT adds a small, not yet conclusive gain, covered in
-[PET-only vs PET+CT](#pet-only-vs-petct).
+**Headline result.** These are from December 2026, on the public TCIA cohort,
+for 55 held-out test patients:
+
+| Method | Mean Dice (95% CI) | Lesions detected | FP components / patient |
+|---|---:|---:|---:|
+| SUV ≥ 4 threshold (baseline) | 0.28 (0.21–0.35) | 71.6% | 93.8 |
+| U-Net, PET only | 0.49 (0.42–0.56) | 62.2% | 34.0 |
+| U-Net, PET+CT | **0.53 (0.45–0.59)** | **73.0%** | 37.7 |
+| U-Net, PET+CT + SUVmax ≥ 3 filter | **0.53 (0.46–0.60)** | 71.4% | **27.4** |
+
+- The models were trained on 252 of the 363 usable patients on a laptop CPU.
+  The checkpoint, thresholds and filter were chosen on 56 validation patients,
+  and the test set was scored once.
+- The PET+CT model nearly doubles Dice over the best fixed SUV threshold
+  (+0.24, 95% CI 0.16–0.32).
+- CT gives a small Dice edge over PET alone (+0.03, 95% CI −0.01 to 0.08) that
+  a single seed cannot confirm. It does find more lesions (73% vs 62%), and it
+  roughly doubles agreement on lesion volume.
+- Uptake features are measured reliably (SUVmax ICC 0.97). Tumour volume and
+  burden are not yet, because of false positives. Most of those sit in the
+  abdomen and pelvis, where PSMA tracer normally collects.
+
+Details, method and limitations are in
+[Results on the full cohort](#results-on-the-full-cohort-december-2026).
 
 I built this after my summer 2026 research fellowship at Stanford Medicine.
 The faculty I worked with encouraged me to take it on and suggested the
@@ -27,6 +38,12 @@ problem and the general approach. It is a personal project, separate from
 Stanford, and it uses only the public dataset described below.
 
 Not for clinical use. This is an educational/research project.
+
+**Contents:** [Data](#data) ·
+[Full-cohort results](#results-on-the-full-cohort-december-2026) ·
+[How the pipeline works](#how-the-pipeline-works) ·
+[Synthetic demo](#synthetic-demo) · [Running it](#running-it) ·
+[Layout](#layout) · [Next steps](#next-steps)
 
 ## Data
 
@@ -39,6 +56,159 @@ yourself and point the tools at a local folder; see [docs/DATA.md](docs/DATA.md)
 Data citation: Jeblick K, Schachtner B, Mittermeier A, et al. *A whole-body
 PSMA-PET/CT dataset with manually annotated tumor lesions* (Version 2) [dataset].
 The Cancer Imaging Archive, 2026. https://doi.org/10.7937/R7EP-3X37
+
+## Results on the full cohort (December 2026)
+
+### Cohort and setup
+
+The cohort is all 378 patients in PSMA-PET-CT-Lesions v2, one CT/PET/SEG study
+per patient: 1,134 series, about 75 GB, fetched with
+`scripts/download_tcia_cohort.py`. Patients were split 264 / 57 / 57 into
+train, validation and test before anything else. 15 studies (12 train, 1
+validation, 2 test) failed the repository's own reference-mask audit: their
+SEG references a different study or has inconsistent slice geometry. They were
+excluded rather than repaired, which leaves **252 / 56 / 55**.
+
+PET is converted to body-weight SUV from the DICOM dose and timing tags
+(`petct.imaging.suv`). PET and CT are resampled to 4 mm and cropped to the
+body. The 3D U-Net has channels 16–256 and takes 64³ patches, half of them
+centred on lesions. Each model was trained for 40 epochs × 250 steps with
+AdamW and masked Dice + BCE on an Intel i7 laptop CPU. The PET+CT model took
+about 4 hours of training time. The PET-only model used the same cohort, split,
+architecture, schedule and tuning, with only the PET channel. Its data-loader
+worker and thread counts were lower to keep the laptop cool; those settings do
+not change the training. Each model's checkpoint and threshold were chosen on
+the validation set only: model probability 0.4 for both, and SUV 4 for the
+baseline from a grid of 3–15. The test set was scored exactly once per model,
+on the native PET grid.
+
+| Validation, mean case Dice (p = 0.5) | Epoch 5 | 10 | 20 | 30 | 40 |
+|---|---:|---:|---:|---:|---:|
+| U-Net, PET+CT | 0.39 | 0.47 | 0.54 | 0.56 | 0.58 |
+| U-Net, PET only | 0.00 | 0.30 | 0.48 | 0.50 | 0.52 |
+
+The PET-only score of 0.00 at epoch 5 is not a failure: its probabilities had
+not yet passed 0.5. At the tuned threshold of 0.4, validation Dice is 0.60 for
+PET+CT and 0.54 for PET only.
+
+### Test results
+
+These are for 55 patients, 49 of them with lesions.
+
+| Method | Mean Dice (95% CI) | Median Dice | Lesions detected | FP components / patient |
+|---|---:|---:|---:|---:|
+| SUV ≥ 4 threshold | 0.28 (0.21–0.35) | 0.18 | 71.6% | 93.8 |
+| U-Net, PET only | 0.49 (0.42–0.56) | 0.52 | 62.2% | 34.0 |
+| U-Net, PET+CT | **0.53 (0.45–0.59)** | **0.60** | **73.0%** | 37.7 |
+
+Against the threshold, the PET+CT model's paired difference is +0.24 Dice
+(95% CI 0.16–0.32), and it is better in 37 of 49 patients. Its interquartile
+range of Dice is 0.44–0.73, and 7 patients score below 0.2. The CIs come from a
+patient-level bootstrap. Dice is averaged over patients with lesions. A lesion
+counts as detected when it overlaps at least one predicted 26-connected
+component.
+
+### PET only vs PET+CT
+
+Paired over the 49 patients with lesions, PET+CT is higher by 0.03 Dice
+(95% CI −0.01 to 0.08). It is better in 33 patients and worse in 12, with 4
+ties. The interval includes zero, so CT gives a consistent but small edge that
+this single-seed run cannot confirm.
+
+The clearer difference is in detection: PET+CT finds 73% of reference lesions,
+against 62% for PET only. Adding CT also roughly doubles agreement on lesion
+size. On matched lesions, volume ICC is 0.54 against 0.29, and maximum diameter
+0.63 against 0.30. Uptake features agree well for both models: SUVmax ICC is
+0.97 for PET+CT and 0.93 for PET only. Both models leave about 28
+false-positive components in each lesion-free patient, so CT does not fix the
+false positives.
+
+### Radiomics
+
+IBSI-style features are computed on the native SUV grid for the reference and
+the predicted masks (`petct.evaluation.radiomics`). They cover shape,
+SUVmax/mean/peak, total lesion uptake, and first-order and 3D GLCM texture. For
+the PET+CT model's 1,115 detected lesions, uptake features agree closely with
+the reference, while volume and shape agree only moderately:
+
+| Feature (matched lesions) | ICC(2,1) | Spearman | Median rel. diff. |
+|---|---:|---:|---:|
+| SUVmax | 0.97 | 0.97 | 0.00 |
+| SUVpeak (1 mL) | 0.93 | 0.98 | 0.00 |
+| SUVmean | 0.90 | 0.89 | 0.15 |
+| GLCM contrast (n = 660) | 0.94 | 0.95 | 0.19 |
+| First-order entropy | 0.78 | 0.89 | 0.10 |
+| Max diameter | 0.63 | 0.65 | 0.20 |
+| Volume | 0.54 | 0.66 | 0.49 |
+| Total lesion uptake | 0.49 | 0.83 | 0.32 |
+
+Per-patient tumour burden is where the model is weakest. False-positive
+components push the median predicted total tumour volume to 51 mL, against
+12 mL in the reference, and the 6 lesion-free test patients still average 28
+false-positive components. Total volume still ranks patients reasonably
+(ICC 0.94, Spearman 0.73), but lesion count and whole-body SUVmean do not
+(Spearman 0.60 and 0.23).
+
+### False positives
+
+**A validation-tuned filter.** A simple filter drops predicted components below
+a minimum volume or SUVmax. Before tuning, a grid was fixed: volume 0–2 mL ×
+SUVmax 0–8, 36 settings. A selection rule was fixed too: stay within 0.01
+validation Dice and 2 points of lesion sensitivity of the unfiltered model,
+then take the fewest false positives. On validation the rule picked SUVmax ≥ 3
+with no volume floor. Any stronger filter lost too many real lesions that are
+small or faint; a 1 mL floor, for example, dropped validation sensitivity from
+72% to 55%. The test set was then scored once:
+
+| Test set (55 patients) | Mean Dice (95% CI) | Median Dice | Lesions detected | FP components / patient |
+|---|---:|---:|---:|---:|
+| U-Net, PET+CT | 0.53 (0.45–0.59) | 0.60 | 73.0% | 37.7 |
+| U-Net, PET+CT + SUVmax ≥ 3 filter | 0.53 (0.46–0.60) | 0.61 | 71.4% | 27.4 |
+
+Paired over patients, the filter removes 10.3 false-positive components per
+patient (95% CI 8.3–12.6). In the 6 lesion-free patients they fall from 28 to
+19. Dice changes by +0.008 (95% CI 0.001–0.018), at the cost of 1.6 points of
+lesion sensitivity. This trims the false positives but does not solve them,
+because most of the rest are hot enough to pass the floor.
+
+**Where the rest sit.** This was measured on the 56 validation patients only;
+the test set was not opened. It uses no organ segmentation. The lungs are found
+on CT as large enclosed air regions, and their apex and base split each scan
+into four bands. Upper abdomen means within 150 mm below the lung base. Each
+false-positive component is placed in a band and tagged by CT density, by
+distance to the nearest reference lesion, and by size and SUVmax. Here a false
+positive is a predicted component that touches no reference lesion.
+
+| Validation, after the SUV ≥ 3 filter | Share of FP components |
+|---|---:|
+| Lower abdomen and pelvis | 47% |
+| Upper abdomen (liver, spleen, kidney level) | 29% |
+| Thorax | 18% |
+| Head and neck | 5% |
+| No lungs found on CT (1 short scan) | 2% |
+
+That is 23 components per patient. About three quarters sit below the lungs,
+where PSMA tracer normally collects in the kidneys, ureters, bladder, bowel,
+liver and spleen. Only 3% lie within 10 mm of a reference lesion, so most are
+not edge fragments of real lesions. 15% are in bone-dense tissue. Half are
+under 0.5 mL, and the median SUVmax is 5.1. The 3 lesion-free validation
+patients show the same pattern.
+
+These bands are coarse. The lung base is placed slightly high, which moves some
+lower-chest components into the upper abdomen. Bands cannot say which organ a
+component is in, or whether it is normal uptake or disease the reference did
+not annotate. That would need an organ segmentation and a reader's review,
+which have not been done. The method is in `petct.evaluation.fp_regions`.
+
+### Limitations and artifacts
+
+This is one seed per model and one architecture, on a CPU budget at 4 mm
+resolution. Validation Dice was still rising slightly at epoch 40. Aggregate
+numbers are in
+[results/cohort_2026_12/summary.json](results/cohort_2026_12/summary.json). It
+holds no patient identifiers, and no images derived from the data are included.
+The trained PET+CT checkpoint is attached to the
+[cohort-2026-12 release](https://github.com/om-kota09/psma-petct-segmentation/releases/tag/cohort-2026-12).
 
 ## How the pipeline works
 
@@ -125,161 +295,6 @@ their hottest cores, and it also picks up the bladder, which is bright but not
 a lesion. In the figure the bladder is the unlabeled blob beside the outlined
 lesion.
 
-## Results on the full cohort (December 2026)
-
-**Cohort.** All 378 patients in PSMA-PET-CT-Lesions v2, one CT/PET/SEG study per
-patient (1,134 series, about 75 GB), fetched with
-`scripts/download_tcia_cohort.py`. Patients were split 264 / 57 / 57 into
-train, validation and test before anything else. 15 studies (12 train, 1
-validation, 2 test) failed the repository's own reference-mask audit: their
-SEG references a different study or has inconsistent slice geometry. They were
-excluded rather than repaired, which leaves **252 / 56 / 55**.
-
-**Setup.** PET is converted to body-weight SUV from the DICOM dose and timing
-tags (`petct.imaging.suv`). PET and CT are resampled to 4 mm and cropped to the
-body. The 3D U-Net has channels 16–256 and takes 64³ patches, half of them
-centred on lesions. It was trained for 40 epochs × 250 steps with AdamW and
-masked Dice + BCE on an Intel i7 laptop CPU, which took about 4 hours of
-training time. The checkpoint and both thresholds were chosen on the validation set
-only: model probability 0.4, and SUV 4 for the baseline from a grid of 3–15.
-The test set was scored exactly once, on the native PET grid.
-
-| Validation, mean case Dice | Epoch 5 | 10 | 20 | 30 | 40 |
-|---|---:|---:|---:|---:|---:|
-| U-Net, PET+CT (p = 0.5) | 0.39 | 0.47 | 0.54 | 0.56 | 0.58 |
-
-**Test set (55 patients, 49 with lesions)**
-
-| Method | Mean Dice (95% CI) | Median Dice | Lesions detected | FP components / patient |
-|---|---:|---:|---:|---:|
-| SUV ≥ 4 threshold | 0.28 (0.21–0.35) | 0.18 | 71.6% | 94 |
-| U-Net, PET+CT | **0.53 (0.45–0.59)** | **0.60** | **73.0%** | 38 |
-
-The paired difference is +0.24 Dice (95% CI 0.16–0.32), and the model beats the
-threshold in 37 of 49 patients. The interquartile range of Dice is 0.44–0.73,
-and 7 patients score below 0.2. The CIs come from a patient-level bootstrap.
-Dice is averaged over patients with lesions. Lesions count as detected when
-they overlap at least one predicted 26-connected component.
-
-**Radiomics.** IBSI-style features are computed on the native SUV grid for the
-reference and the predicted masks (`petct.evaluation.radiomics`): shape,
-SUVmax/mean/peak, total lesion uptake, first-order and 3D GLCM texture. On the
-1,115 detected lesions, uptake features agree closely with the reference.
-Volume and shape agree only moderately:
-
-| Feature (matched lesions) | ICC(2,1) | Spearman | Median rel. diff. |
-|---|---:|---:|---:|
-| SUVmax | 0.97 | 0.97 | 0.00 |
-| SUVpeak (1 mL) | 0.93 | 0.98 | 0.00 |
-| SUVmean | 0.90 | 0.89 | 0.15 |
-| GLCM contrast (n = 660) | 0.94 | 0.95 | 0.19 |
-| First-order entropy | 0.78 | 0.89 | 0.10 |
-| Max diameter | 0.63 | 0.65 | 0.20 |
-| Volume | 0.54 | 0.66 | 0.49 |
-| Total lesion uptake | 0.49 | 0.83 | 0.32 |
-
-Per-patient tumour burden is where the model is weakest. False-positive
-components push the median predicted total tumour volume to 51 mL, against
-12 mL in the reference, and the 6 lesion-free test patients still average 28
-false-positive components. Where those components fall anatomically has not
-been reviewed yet. Total
-volume still ranks patients reasonably (ICC 0.94, Spearman 0.73). Lesion count
-and whole-body SUVmean do not (Spearman 0.60 and 0.23).
-
-**Post-processing for false positives.** A simple filter drops predicted
-components below a minimum volume or SUVmax. Before tuning, a grid was fixed:
-volume 0–2 mL × SUVmax 0–8, 36 settings. A selection rule was fixed too: stay
-within 0.01 validation Dice and 2 points of lesion sensitivity of the
-unfiltered model, then take the fewest false positives. On validation the rule
-picked SUVmax ≥ 3 with no volume floor. Any stronger filter lost too many
-real, small or faint lesions; a 1 mL floor, for example, dropped validation
-sensitivity from 72% to 55%. The test set was then scored once:
-
-| Test set (55 patients) | Mean Dice (95% CI) | Median Dice | Lesions detected | FP components / patient |
-|---|---:|---:|---:|---:|
-| U-Net, PET+CT | 0.53 (0.45–0.59) | 0.60 | 73.0% | 37.7 |
-| U-Net, PET+CT + SUVmax ≥ 3 filter | 0.53 (0.46–0.60) | 0.61 | 71.4% | 27.4 |
-
-Paired over patients, the filter removes 10.3 false-positive components per
-patient (95% CI 8.3–12.6). In the 6 lesion-free patients they fall from 28 to
-19. Dice changes by +0.008 (95% CI 0.001–0.018), at the cost of 1.6 points of
-lesion sensitivity. This trims the false positives but does not solve them.
-Most of the remaining false positives are hot enough to pass the floor.
-
-**Where the remaining false positives sit.** This was measured on the 56
-validation patients only; the test set was not opened. It uses no organ
-segmentation. The lungs are found on CT as large enclosed air regions, and
-their apex and base split each scan into four bands. Upper abdomen means
-within 150 mm below the lung base. Each false-positive component is placed in
-a band and tagged by CT density, by distance to the nearest reference lesion,
-and by size and SUVmax. Here a false positive is a predicted component that
-touches no reference lesion.
-
-| Validation, after the SUV ≥ 3 filter | Share of FP components |
-|---|---:|
-| Lower abdomen and pelvis | 47% |
-| Upper abdomen (liver, spleen, kidney level) | 29% |
-| Thorax | 18% |
-| Head and neck | 5% |
-| No lungs found on CT (1 short scan) | 2% |
-
-That is 23 components per patient. About three quarters sit below the lungs,
-where PSMA tracer normally collects in the kidneys, ureters, bladder, bowel,
-liver and spleen. Only 3% lie within 10 mm of a reference lesion, so they are
-not mostly edge fragments of real lesions. 15% are in bone-dense tissue. Half
-are under 0.5 mL, and the median SUVmax is 5.1. The 3 lesion-free validation
-patients show the same pattern. These bands are coarse. The lung base is
-placed slightly high, which moves some lower-chest components into the upper
-abdomen. Bands cannot say which organ a component is in, or whether it is
-normal uptake or disease the reference did not annotate. Answering that needs
-an organ segmentation and a reader's review, which have not been done. The
-method is in `petct.evaluation.fp_regions` and the numbers are in the
-summary JSON.
-
-**Limitations.** This is one seed and one architecture on a CPU budget at 4 mm
-resolution. Validation Dice was still rising slightly at epoch 40. The
-PET-only comparison below is also a single seed. Aggregate numbers are in
-[results/cohort_2026_12/summary.json](results/cohort_2026_12/summary.json). It
-holds no patient identifiers, and no images derived from the data are
-included.
-The trained checkpoint is attached to the
-[cohort-2026-12 release](https://github.com/om-kota09/psma-petct-segmentation/releases/tag/cohort-2026-12).
-
-### PET-only vs PET+CT
-
-After the PET+CT run, a second model was trained with the PET channel only.
-The cohort, split, architecture, 40 × 250-step schedule and tuning procedure
-were the same. Only the data-loader worker and thread counts were lower, to keep
-the laptop cool, and those do not change the training.
-Validation again picked the epoch-40 checkpoint and a probability threshold of
-0.4, where its validation Dice was 0.54, against 0.60 for PET+CT. The test set
-was then scored once.
-
-| Validation, mean case Dice (p = 0.5) | Epoch 5 | 10 | 20 | 30 | 40 |
-|---|---:|---:|---:|---:|---:|
-| U-Net, PET only | 0.00 | 0.30 | 0.48 | 0.50 | 0.52 |
-| U-Net, PET+CT | 0.39 | 0.47 | 0.54 | 0.56 | 0.58 |
-
-The PET-only score of 0.00 at epoch 5 is not a failure. Its probabilities had
-not yet passed 0.5 at that point.
-
-| Test set (same 55 patients) | Mean Dice (95% CI) | Median Dice | Lesions detected | FP components / patient |
-|---|---:|---:|---:|---:|
-| SUV ≥ 4 threshold | 0.28 (0.21–0.35) | 0.18 | 71.6% | 94 |
-| U-Net, PET only | 0.49 (0.42–0.56) | 0.52 | 62.2% | 34 |
-| U-Net, PET+CT | **0.53 (0.45–0.59)** | **0.60** | **73.0%** | 38 |
-
-Paired over the 49 patients with lesions, PET+CT is higher by 0.03 Dice
-(95% CI −0.01 to 0.08) and better in 33 patients, against 12 for PET only,
-with 4 ties. The interval includes zero, so CT gives a consistent but small
-edge that this single-seed run cannot confirm. The clearer difference is in
-detection: PET+CT finds 73% of reference lesions, against 62% for PET only.
-Adding CT also roughly doubles agreement on lesion size. On matched lesions,
-volume ICC is 0.54 against 0.29 and maximum diameter 0.63 against 0.30.
-Uptake features agree well with both models: SUVmax ICC is 0.97 for PET+CT
-and 0.93 for PET only. Both models leave about 28 false-positive components
-in each lesion-free patient, so CT does not fix the false positives.
-
 ## Results on real data (smoke run, earlier)
 
 Before the full-cohort run, the pipeline was run on three patients: one
@@ -356,22 +371,26 @@ The full-cohort run uses these commands. Each one resumes where it stopped:
 
 ```text
 src/petct/data/          DICOM discovery, pairing, pseudonymization, splits
-src/petct/imaging/       resampling and normalization
+src/petct/imaging/       resampling, normalization, SUV conversion
+src/petct/cohort.py      full-cohort study selection, split and preparation
 src/petct/models/        U-Net
-src/petct/training/      patch sampling, augmentation, losses, training loop
-src/petct/evaluation/    metrics, baseline, volumes, error analysis
+src/petct/training/      patch sampling, augmentation, losses, training loops
+src/petct/evaluation/    metrics, baseline, volumes, radiomics, false-positive
+                         filter and location, error analysis
 src/petct/visualization/ QA figures
 configs/                 experiment configs
-scripts/                 inspection, synthetic demo, README tables, profiling,
+scripts/                 TCIA download, full-cohort run (run_cohort.py),
+                         inspection, synthetic demo, README tables, profiling,
                          SwinUNETR probe
+results/                 aggregate full-cohort numbers (no patient data)
 tests/                   pytest suite with synthetic DICOM fixtures
 docs/                    DATA, METHOD, RESULTS, REPRODUCIBILITY
 ```
 
 ## Next steps
 
-Run more seeds of both the PET-only and PET+CT models to settle whether the
-small CT gain is real, cut the false positives further, for example with an
-organ segmentation that masks or down-weights the kidneys, bladder and bowel,
-where most of them sit, and train at finer
-resolution on a GPU.
+- Run more seeds of both the PET-only and PET+CT models, to settle whether the
+  small CT gain is real.
+- Cut the false positives further, for example with an organ segmentation that
+  masks or down-weights the kidneys, bladder and bowel, where most of them sit.
+- Train at finer resolution on a GPU.
