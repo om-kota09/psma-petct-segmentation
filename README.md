@@ -206,6 +206,36 @@ patient (95% CI 8.3–12.6). In the 6 lesion-free patients they fall from 28 to
 lesion sensitivity. This trims the false positives but does not solve them.
 Most of the remaining false positives are hot enough to pass the floor.
 
+**Where the remaining false positives sit.** This was measured on the 56
+validation patients only; the test set was not opened. It uses no organ
+segmentation. The lungs are found on CT as large enclosed air regions, and
+their apex and base split each scan into four bands. Upper abdomen means
+within 150 mm below the lung base. Each false-positive component is placed in
+a band and tagged by CT density, by distance to the nearest reference lesion,
+and by size and SUVmax. Here a false positive is a predicted component that
+touches no reference lesion.
+
+| Validation, after the SUV ≥ 3 filter | Share of FP components |
+|---|---:|
+| Lower abdomen and pelvis | 47% |
+| Upper abdomen (liver, spleen, kidney level) | 29% |
+| Thorax | 18% |
+| Head and neck | 5% |
+| No lungs found on CT (1 short scan) | 2% |
+
+That is 23 components per patient. About three quarters sit below the lungs,
+where PSMA tracer normally collects in the kidneys, ureters, bladder, bowel,
+liver and spleen. Only 3% lie within 10 mm of a reference lesion, so they are
+not mostly edge fragments of real lesions. 15% are in bone-dense tissue. Half
+are under 0.5 mL, and the median SUVmax is 5.1. The 3 lesion-free validation
+patients show the same pattern. These bands are coarse. The lung base is
+placed slightly high, which moves some lower-chest components into the upper
+abdomen. Bands cannot say which organ a component is in, or whether it is
+normal uptake or disease the reference did not annotate. Answering that needs
+an organ segmentation and a reader's review, which have not been done. The
+method is in `petct.evaluation.fp_regions` and the numbers are in the
+summary JSON.
+
 **Limitations.** This is one seed and one architecture on a CPU budget at 4 mm
 resolution. Validation Dice was still rising slightly at epoch 40. The
 PET-only comparison below is also a single seed. Aggregate numbers are in
@@ -319,6 +349,7 @@ The full-cohort run uses these commands. Each one resumes where it stopped:
 .venv\Scripts\python.exe scripts\run_cohort.py train --run unet_pet --modality pet --epochs 40 --validate-every 5   # PET-only comparison
 .venv\Scripts\python.exe scripts\run_cohort.py postprocess --run unet_petct          # tune FP filter on validation
 .venv\Scripts\python.exe scripts\run_cohort.py postprocess --run unet_petct --test   # score it on test once
+.venv\Scripts\python.exe scripts\run_cohort.py locate-fp --run unet_petct            # where FPs sit (validation only)
 ```
 
 ## Layout
@@ -340,6 +371,7 @@ docs/                    DATA, METHOD, RESULTS, REPRODUCIBILITY
 ## Next steps
 
 Run more seeds of both the PET-only and PET+CT models to settle whether the
-small CT gain is real, cut the false positives further, for example by checking
-where the ones that survive the SUV floor fall anatomically, and train at finer
+small CT gain is real, cut the false positives further, for example with an
+organ segmentation that masks or down-weights the kidneys, bladder and bowel,
+where most of them sit, and train at finer
 resolution on a GPU.

@@ -931,5 +931,88 @@
    },
    "bootstrap": "patient-level, 2000 resamples, seed 0"
   }
+ },
+ "petct_false_positive_locations": {
+  "note": "Validation patients only (test set not opened). Landmark-based bands from CT lung apex/base, not organ segmentation. False positive here = predicted component touching no reference lesion; split fragments that overlap a lesion are excluded, so counts are lower than the lesion-matching FP count.",
+  "bands": "head_neck above lung apex; thorax apex to base; upper_abdomen within 150 mm below lung base; lower_abdomen_pelvis further down",
+  "model_threshold": 0.4,
+  "filter": {
+   "min_volume_ml": 0.0,
+   "min_suvmax": 3.0
+  },
+  "unfiltered": {
+   "patients": 56,
+   "components": 1768,
+   "per_patient": 31.571428571428573,
+   "region_share": {
+    "head_neck": 0.06221719457013575,
+    "thorax": 0.24377828054298642,
+    "upper_abdomen": 0.22228506787330315,
+    "lower_abdomen_pelvis": 0.45248868778280543,
+    "unknown": 0.019230769230769232
+   },
+   "bone_share": 0.16911764705882354,
+   "adjacent_to_lesion_share": 0.024886877828054297,
+   "under_0_5_ml_share": 0.580316742081448,
+   "suv_max_over_10_share": 0.167420814479638,
+   "median_volume_ml": 0.3667396096716402,
+   "median_suv_max": 4.097425937652588
+  },
+  "filtered": {
+   "patients": 56,
+   "components": 1280,
+   "per_patient": 22.857142857142858,
+   "region_share": {
+    "head_neck": 0.046875,
+    "thorax": 0.18203125,
+    "upper_abdomen": 0.28828125,
+    "lower_abdomen_pelvis": 0.465625,
+    "unknown": 0.0171875
+   },
+   "bone_share": 0.1546875,
+   "adjacent_to_lesion_share": 0.02890625,
+   "under_0_5_ml_share": 0.49296875,
+   "suv_max_over_10_share": 0.23125,
+   "median_volume_ml": 0.5308142668679356,
+   "median_suv_max": 5.100836515426636
+  },
+  "lesion_free_patients": {
+   "unfiltered": {
+    "patients": 3,
+    "components": 101,
+    "per_patient": 33.666666666666664,
+    "region_share": {
+     "head_neck": 0.04950495049504951,
+     "thorax": 0.24752475247524752,
+     "upper_abdomen": 0.25742574257425743,
+     "lower_abdomen_pelvis": 0.44554455445544555,
+     "unknown": 0.0
+    },
+    "bone_share": 0.04950495049504951,
+    "adjacent_to_lesion_share": 0.0,
+    "under_0_5_ml_share": 0.6534653465346535,
+    "suv_max_over_10_share": 0.07920792079207921,
+    "median_volume_ml": 0.17114436504925834,
+    "median_suv_max": 3.259275197982788
+   },
+   "filtered": {
+    "patients": 3,
+    "components": 57,
+    "per_patient": 19.0,
+    "region_share": {
+     "head_neck": 0.0,
+     "thorax": 0.19298245614035087,
+     "upper_abdomen": 0.38596491228070173,
+     "lower_abdomen_pelvis": 0.42105263157894735,
+     "unknown": 0.0
+    },
+    "bone_share": 0.017543859649122806,
+    "adjacent_to_lesion_share": 0.0,
+    "under_0_5_ml_share": 0.45614035087719296,
+    "suv_max_over_10_share": 0.14035087719298245,
+    "median_volume_ml": 0.6112298751759226,
+    "median_suv_max": 5.590452671051025
+   }
+  }
  }
 }

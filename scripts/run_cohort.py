@@ -8,6 +8,7 @@
             radiomic-feature agreement
   postprocess  pick a minimum component volume and SUVmax floor on
             validation, then score the test patients once with them
+  locate-fp  describe where false-positive components sit (validation only)
 
 The dataset stays outside the repo. Outputs go under --outputs.
 """
@@ -36,8 +37,13 @@ from petct.evaluation.cohort_eval import (
     patient_features,
     summarize,
 )
+from petct.evaluation.fp_regions import (
+    false_positive_components,
+    native_ct,
+    summarize_false_positives,
+)
 from petct.models.unet import LesionUNet, UNetConfig
-from petct.training.streaming import StreamingConfig, train
+from petct.training.streaming import Case, StreamingConfig, train
 
 MODEL_THRESHOLDS = (0.3, 0.4, 0.5, 0.6, 0.7)
 SUV_THRESHOLDS = (3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 15.0)
@@ -335,6 +341,52 @@ def command_postprocess(args):
     print(json.dumps({k: result[k] for k in ("unfiltered", "filtered")}, indent=1), flush=True)
 
 
+def command_locate_fp(args):
+    """Validation patients only: the test set is never opened here."""
+    torch.set_num_threads(args.threads)
+    run_dir = args.outputs / "runs" / args.run
+    model, config, _ = load_model(run_dir)
+    t_model = float(
+        json.loads((run_dir / "validation_tuning.json").read_text(encoding="utf-8"))[
+            "model_threshold"
+        ]
+    )
+    floors = tuple(
+        json.loads((run_dir / "postprocess_tuning.json").read_text(encoding="utf-8"))["chosen"]
+    )
+    records = {"unfiltered": [], "filtered": []}
+    lesion_free = {"unfiltered": [], "filtered": []}
+    for folder in partition_folders(args.outputs, "validation"):
+        suv_image, mask_image, _ = native_reference(folder)
+        suv = sitk.GetArrayFromImage(suv_image)
+        target = sitk.GetArrayFromImage(mask_image)
+        ct = native_ct(Case(folder, mmap=False), mask_image)
+        probability = native_probability(
+            model, folder, config.model.modality, config.model.patch_size, mask_image
+        )
+        prediction = (probability >= t_model).astype(np.uint8)
+        filtered = filter_components(prediction, suv, spacing_zyx(mask_image), *floors)
+        for name, mask in (("unfiltered", prediction), ("filtered", filtered)):
+            found = false_positive_components(mask, target, suv, ct, mask_image)
+            records[name].append(found)
+            if not target.any():
+                lesion_free[name].append(found)
+        print("located", folder.name, flush=True)
+    result = {
+        "model_threshold": t_model,
+        "filter": {"min_volume_ml": floors[0], "min_suvmax": floors[1]},
+        "definition": "predicted 26-connected components touching no reference lesion",
+        **{name: summarize_false_positives(r) for name, r in records.items()},
+        "lesion_free_patients": {
+            name: summarize_false_positives(r) for name, r in lesion_free.items()
+        },
+    }
+    (run_dir / "fp_regions_validation.json").write_text(
+        json.dumps(result, indent=1), encoding="utf-8"
+    )
+    print(json.dumps(result, indent=1), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -370,12 +422,17 @@ def main():
     post.add_argument("--test", action="store_true", help="score the held-out test set")
     post.add_argument("--force", action="store_true", help="rescore an already-scored test set")
     post.add_argument("--threads", type=int, default=4)
+    locate = sub.add_parser("locate-fp")
+    locate.add_argument("--outputs", type=Path, default=Path("outputs/cohort"))
+    locate.add_argument("--run", required=True)
+    locate.add_argument("--threads", type=int, default=4)
     args = parser.parse_args()
     commands = {
         "prepare": command_prepare,
         "train": command_train,
         "evaluate": command_evaluate,
         "postprocess": command_postprocess,
+        "locate-fp": command_locate_fp,
     }
     commands[args.command](args)
 
