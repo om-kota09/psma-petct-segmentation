@@ -17,17 +17,24 @@ for 55 held-out test patients:
 | U-Net, PET+CT | **0.53 (0.45–0.59)** | **73.0%** | 37.7 |
 | U-Net, PET+CT + SUVmax ≥ 3 filter | **0.53 (0.46–0.60)** | 71.4% | **27.4** |
 
+Dice here is scored only on the PET planes that contain a lesion, which is how
+the dataset's SEG files are encoded, so it is higher than whole-volume Dice.
+[Test results](#test-results) explains the scoring.
+
 - The models were trained on 252 of the 363 usable patients on a laptop CPU.
   The checkpoint, thresholds and filter were chosen on 56 validation patients,
   and the test set was scored once.
 - The PET+CT model nearly doubles Dice over the best fixed SUV threshold
   (+0.24, 95% CI 0.16–0.32).
 - CT gives a small Dice edge over PET alone (+0.03, 95% CI −0.01 to 0.08) that
-  a single seed cannot confirm. It does find more lesions (73% vs 62%), and it
-  roughly doubles agreement on lesion volume.
-- Uptake features are measured reliably (SUVmax ICC 0.97). Tumour volume and
-  burden are not yet, because of false positives. Most of those sit in the
-  abdomen and pelvis, where PSMA tracer normally collects.
+  a single seed cannot confirm. With CT the model also detects more reference
+  lesions (73% vs 62%) and agrees better on lesion volume (ICC 0.54 vs 0.29).
+  Neither of those two comparisons has a confidence interval.
+- On the lesions it finds, SUVmax matches the reference closely (ICC 0.97),
+  because the predicted outline usually contains the lesion's hottest voxel.
+  Lesion volume agrees less (ICC 0.54), and whole-body tumour volume is
+  overestimated because of false positives. Most of those sit in the abdomen
+  and pelvis, where PSMA tracer normally collects.
 
 Details, method and limitations are in
 [Results on the full cohort](#results-on-the-full-cohort-december-2026).
@@ -82,6 +89,13 @@ the validation set only: model probability 0.4 for both, and SUV 4 for the
 baseline from a grid of 3–15. The test set was scored exactly once per model,
 on the native PET grid.
 
+The training loss was computed only on the PET planes the reference SEG
+encodes. For patients with lesions, those are exactly the planes that contain
+a lesion, about a tenth of the scan in the median training patient. So planes
+without a lesion were supervised as background only in the 19 lesion-free
+training patients, whose SEGs encode every plane. That may contribute to the
+false positives described below.
+
 | Validation, mean case Dice (p = 0.5) | Epoch 5 | 10 | 20 | 30 | 40 |
 |---|---:|---:|---:|---:|---:|
 | U-Net, PET+CT | 0.39 | 0.47 | 0.54 | 0.56 | 0.58 |
@@ -104,9 +118,21 @@ These are for 55 patients, 49 of them with lesions.
 Against the threshold, the PET+CT model's paired difference is +0.24 Dice
 (95% CI 0.16–0.32), and it is better in 37 of 49 patients. Its interquartile
 range of Dice is 0.44–0.73, and 7 patients score below 0.2. The CIs come from a
-patient-level bootstrap. Dice is averaged over patients with lesions. A lesion
-counts as detected when it overlaps at least one predicted 26-connected
-component.
+patient-level bootstrap. Dice is averaged over patients with lesions. For
+detection, reference lesions and predictions are split into 26-connected
+components and matched one-to-one, where any shared voxel counts as overlap. A
+lesion counts as detected when it is matched, so one large predicted component
+can detect only one lesion.
+
+**What the Dice covers.** Voxel Dice, precision and recall are scored only on
+the PET planes that the reference SEG encodes. For patients with lesions,
+TCIA's SEG files encode exactly the planes that contain a lesion, so
+false-positive voxels on lesion-free planes do not lower Dice. They still count in the false-positive component
+column, which, like detection, covers the whole body. The SUV baseline is
+scored the same way, so the model-versus-baseline comparison is like for
+like. All full-cohort Dice values in this README are on this scale. Whole-volume Dice, the
+usual definition in the literature, would be lower, so these numbers are not
+directly comparable with published results.
 
 ### PET only vs PET+CT
 
@@ -115,11 +141,13 @@ Paired over the 49 patients with lesions, PET+CT is higher by 0.03 Dice
 ties. The interval includes zero, so CT gives a consistent but small edge that
 this single-seed run cannot confirm.
 
-The clearer difference is in detection: PET+CT finds 73% of reference lesions,
-against 62% for PET only. Adding CT also roughly doubles agreement on lesion
-size. On matched lesions, volume ICC is 0.54 against 0.29, and maximum diameter
-0.63 against 0.30. Uptake features agree well for both models: SUVmax ICC is
-0.97 for PET+CT and 0.93 for PET only. Both models leave about 28
+Detection differs more. PET+CT detects 73% of reference lesions, against 62%
+for PET only. That figure is pooled over lesions rather than patients, so it
+has no confidence interval here. Lesion size also agrees better with CT: volume
+ICC is 0.54 against 0.29, and maximum diameter 0.63 against 0.30. Each model is
+scored on the lesions it found itself, so these are not paired comparisons.
+SUVmax agrees closely for both models: ICC 0.97 for PET+CT and 0.93 for PET
+only. Both models leave about 28
 false-positive components in each lesion-free patient, so CT does not fix the
 false positives.
 
@@ -127,9 +155,14 @@ false positives.
 
 IBSI-style features are computed on the native SUV grid for the reference and
 the predicted masks (`petct.evaluation.radiomics`). They cover shape,
-SUVmax/mean/peak, total lesion uptake, and first-order and 3D GLCM texture. For
-the PET+CT model's 1,115 detected lesions, uptake features agree closely with
-the reference, while volume and shape agree only moderately:
+SUVmax/mean/peak, total lesion uptake, and first-order and 3D GLCM texture.
+1,115 test lesions overlap a PET+CT prediction. Each one is compared with the
+predicted component that overlaps it most.
+
+Features driven by the hottest voxels agree closely. That is largely because
+the predicted component usually contains the lesion's peak: the median
+relative difference for SUVmax is 0.00. Features that depend on the outline,
+such as volume and diameter, agree only moderately:
 
 | Feature (matched lesions) | ICC(2,1) | Spearman | Median rel. diff. |
 |---|---:|---:|---:|
@@ -145,9 +178,10 @@ the reference, while volume and shape agree only moderately:
 Per-patient tumour burden is where the model is weakest. False-positive
 components push the median predicted total tumour volume to 51 mL, against
 12 mL in the reference, and the 6 lesion-free test patients still average 28
-false-positive components. Total volume still ranks patients reasonably
-(ICC 0.94, Spearman 0.73), but lesion count and whole-body SUVmean do not
-(Spearman 0.60 and 0.23).
+false-positive components. Across patients, predicted total volume still
+correlates with the reference (Spearman 0.73). Its ICC of 0.94 is computed on
+raw volumes, where the largest burdens dominate. Lesion count and whole-body
+SUVmean correlate less (Spearman 0.60 and 0.23).
 
 ### False positives
 
@@ -189,10 +223,16 @@ positive is a predicted component that touches no reference lesion.
 
 That is 23 components per patient. About three quarters sit below the lungs,
 where PSMA tracer normally collects in the kidneys, ureters, bladder, bowel,
-liver and spleen. Only 3% lie within 10 mm of a reference lesion, so most are
-not edge fragments of real lesions. 15% are in bone-dense tissue. Half are
-under 0.5 mL, and the median SUVmax is 5.1. The 3 lesion-free validation
-patients show the same pattern.
+liver and spleen. Only 3% lie within 10 mm of a reference lesion, so they are
+not near-misses at lesion edges. 15% are in bone-dense tissue. Half are under
+0.5 mL, and the median SUVmax is 5.1. The 3 lesion-free validation patients
+show the same pattern.
+
+The headline false-positive count is a little wider. It also includes
+predicted components that touch a reference lesion but lost the one-to-one
+matching, for example a lesion split into two pieces. On validation after the
+filter, these are about 4 of the 27 counted per patient. They are left out of
+this analysis.
 
 These bands are coarse. The lung base is placed slightly high, which moves some
 lower-chest components into the upper abdomen. Bands cannot say which organ a
@@ -212,55 +252,72 @@ The trained PET+CT checkpoint is attached to the
 
 ## How the pipeline works
 
+This is the path behind the full-cohort results and the released checkpoint.
+
 ```mermaid
 flowchart TD
     A[DICOM CT, PET and SEG] --> B[Inspect, pair and pseudonymize]
     B --> C[Patient-level split]
-    C --> D[Resample to a 4 mm grid, normalize, validity maps]
-    D --> E[Sample patches and train 3D U-Net with masked Dice + BCE]
-    E --> F[Sliding-window inference]
-    F --> G[Map back to the native PET grid]
-    C --> H[PET threshold baseline on native PET]
-    G --> I[Voxel and lesion metrics, volumes, error panels]
-    H --> I
+    C --> D[SUV conversion, 4 mm grid, crop to body]
+    D --> E[Stream 64³ patches and train a 3D U-Net]
+    E --> F[Pick checkpoint and threshold on validation]
+    F --> G[Sliding-window inference, back to the native PET grid]
+    G --> H[SUVmax filter on predicted components]
+    C --> I[SUV threshold baseline on native PET]
+    H --> J[Dice, lesion matching, radiomics, FP locations]
+    I --> J
 ```
 
-**Inspection** (`petct.data`). Walks a DICOM tree with pydicom, groups objects
-into CT, PT and SEG series, and pairs them by study and frame of reference. It
-checks geometry (orientation, spacing, slice positions), checks that every SEG
-frame points at a real PET slice, and flags PET series whose units or timing
-metadata are not enough to compute SUV. Patient, study, series and file
-identifiers are replaced with HMAC tokens keyed by a random local secret before
-anything is written to a report, so the outputs can be inspected without
-exposing source IDs.
+**Inspection and pairing** (`petct.data`). The code walks a DICOM tree with
+pydicom, groups objects into CT, PT and SEG series, and pairs them by study and
+frame of reference. It checks geometry (orientation, spacing, slice positions),
+checks that every SEG frame points at a real PET slice, and records which PET
+series carry the units and timing needed for SUV. Patient, study, series and
+file identifiers are replaced with HMAC tokens keyed by a random local secret
+before anything is written to disk, so outputs carry no source IDs.
 
-**Splitting** (`petct.data.splits`). Assigns whole patients to train,
-validation and test with a seeded hash ordering, so studies from one patient
+**Splitting** (`petct.cohort`, `petct.data.splits`). Whole patients are
+assigned to train, validation and test from the download inventory, using a
+seeded hash ordering, before any image is read. So studies from one patient
 never cross partitions.
 
-**Preprocessing** (`petct.imaging.preprocess`). Uses SimpleITK to resample PET,
-CT and the mask onto a common 4 mm isotropic grid in physical coordinates
-(linear for images, nearest-neighbour for masks). PET is clipped at zero and
-divided by its 99th percentile; CT is clipped to [-1000, 1000] HU and scaled to
-[0, 1]. Alongside each volume it saves a coverage map and an annotation-validity
-map, so voxels outside the scan or on unannotated slices are excluded from the
-loss instead of being treated as background.
+**Preprocessing** (`petct.cohort`, `petct.imaging`). PET is converted to
+body-weight SUV from the DICOM dose, weight and timing tags, and headers it
+cannot trust are refused rather than guessed. PET, CT and the reference mask
+are resampled with SimpleITK onto a 4 mm isotropic grid in physical
+coordinates (linear for images, nearest neighbour for masks), cropped to the
+body and stored as memory-mapped arrays. A coverage map and an
+annotation-validity map keep voxels outside the scan, or on unannotated
+planes, out of the loss instead of treating them as background. Validation
+and test studies also keep their SUV and reference mask on the native PET
+grid for scoring.
 
-**Training** (`petct.training`). MONAI 3D U-Net with PET, CT or PET+CT input
-channels and a single logit output. Patches are sampled with a fixed mix of
-lesion-centred and background crops. The loss is a masked Dice + BCE (or Dice
-alone) that ignores invalid voxels. The training engine checkpoints optimizer
-and RNG state and refuses to resume if the code, data fingerprint or config
-has changed. Optional augmentation shifts every channel and mask by the same
-small offset and jitters PET and CT intensities separately.
+**Training** (`petct.training.streaming`). The model is a MONAI 3D U-Net:
+channels 16–256, one residual unit per level, instance normalization, one
+logit output. Its inputs are SUV/10 clipped at SUV 50, and CT HU clipped to
+[-1000, 1000] and scaled to [0, 1]. DataLoader workers cut fresh 64³ patches
+on the fly, half centred near a lesion voxel and half anywhere in the cropped
+volume. Augmentation multiplies SUV by a random factor in [0.85, 1.15] and
+flips left-right with probability 0.5. The loss is masked Dice + BCE,
+optimized with AdamW at a learning rate of 1e-3 with polynomial decay. Every 5
+epochs the model is run over each whole validation volume, and the checkpoint
+with the best mean case Dice is kept.
 
-**Evaluation** (`petct.evaluation`). Sliding-window inference with Gaussian
-blending, then the probability map is resampled back to the native PET grid
-and thresholded. Metrics are computed there: Dice, precision and recall per
-voxel, plus lesion-level detection using 26-connected components and one-to-one
-matching. There is also a fixed PET-threshold baseline, per-component volume
-measurement in mL, and an error-analysis step that renders PET/CT slices with
-false positives and false negatives highlighted.
+**Evaluation** (`petct.evaluation`). Sliding-window inference uses Gaussian
+blending. The probability map is resampled back onto the native PET grid and
+thresholded at the validation-chosen 0.4, and the SUVmax filter is optional.
+Scoring happens on the native grid against the original mask. Dice is computed
+per patient. For detection, lesions and predictions are split into
+26-connected components and matched one-to-one, where any shared voxel counts
+as overlap. The baseline is a fixed SUV threshold, also chosen on validation.
+Radiomic features are computed for each reference lesion and the predicted
+component that overlaps it most.
+
+The synthetic demo and the earlier three-patient smoke run use a smaller
+in-memory engine (`petct.training.engine`) instead. It normalizes PET by each
+volume's 99th percentile, augments with small shifts and intensity jitter, and
+stops early on validation loss. [docs/METHOD.md](docs/METHOD.md) describes both
+engines.
 
 ## Synthetic demo
 
@@ -389,6 +446,10 @@ docs/                    DATA, METHOD, RESULTS, REPRODUCIBILITY
 
 ## Next steps
 
+- Retrain with the planes the SEG leaves out treated as background, then report
+  whole-volume Dice alongside the current scale. TCIA states that every
+  PSMA-avid lesion was annotated, and lesion-free patients' SEGs encode every
+  plane as empty, so the omitted planes are very likely background.
 - Run more seeds of both the PET-only and PET+CT models, to settle whether the
   small CT gain is real.
 - Cut the false positives further, for example with an organ segmentation that

@@ -138,7 +138,10 @@ The split ranks patients by HMAC tokens, and the HMAC key is random and
 created on first run. A new key gives new tokens, which can change which
 patient lands in which partition, even with seed 42. Exact repetition needs the
 original key, frozen split, data manifest and code revision, and none of those
-are published. Checkpoints from the small-run engine (`petct.training`) also
+are published. The full-cohort patch sampler also mixes the wall-clock time
+into its seed, and RNG state is not checkpointed, so even the same key, split
+and code would not draw the same training patches. Checkpoints from the
+small-run engine (`petct.training.engine`) also
 store source-file hashes, so they only resume under the code that created
 them. Full-cohort runs (`scripts/run_cohort.py train`) resume from `last.pt`
 when the training settings match. Only `--workers` and `--threads` may change

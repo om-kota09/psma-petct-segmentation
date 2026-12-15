@@ -72,7 +72,12 @@ weight, injected dose, half-life and the relevant times, then classifies each
 PET series as `suvbw_computable`, `already_suv`, `requires_manual_review`,
 `metadata_incomplete` or `units_unknown`. The rules are conservative: anything
 ambiguous, such as a time that could wrap past midnight, goes to manual review.
-The code never computes SUV.
+The inspector only classifies; it does not compute SUV. The full-cohort
+pipeline converts PET to SUV with `petct.imaging.suv`, whose rules differ: it
+uses `SeriesDate`/`SeriesTime` as the decay reference instead of requiring
+`AcquisitionDateTime`, and it does not check `CorrectedImage`. That is why the
+inspector sends series to manual review that the pipeline converts. See
+[METHOD.md](METHOD.md#full-cohort-pipeline).
 
 **SEG.** Records segment labels and codes, segmentation type and the
 frame-to-PET-plane mapping. A segment count is not a lesion count, because one
@@ -113,9 +118,11 @@ Everything lands in `outputs/reports/` (ignored by Git): `dataset_summary.json`,
   plane. SEG objects store only the planes that contain a lesion; see the
   annotation policy in [METHOD.md](METHOD.md).
 - All three PET series are in BQML and were classified `requires_manual_review`
-  because the timing metadata cannot be resolved unambiguously, so no SUV was
-  computed. One radionuclide code uses an SRT value under an SCT scheme label.
-  It is reported as found, not corrected.
+  because the timing metadata cannot be resolved unambiguously under the
+  inspector's strict rules, so the smoke run computed no SUV. The later
+  full-cohort pipeline converts these series with `petct.imaging.suv`. One
+  radionuclide code uses an SRT value under an SCT scheme label. It is
+  reported as found, not corrected.
 - The first real SEG exposed a bug: a reference to the retired Detached Study
   Management SOP class was being counted as a missing image. It is now recorded
   as a study reference
