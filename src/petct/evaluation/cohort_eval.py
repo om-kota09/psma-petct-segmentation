@@ -76,6 +76,15 @@ def case_scores(prediction, target, known):
     }
 
 
+def dice_on_volume(prediction, target):
+    """Voxel Dice over the whole volume, ignoring which planes the SEG encodes.
+
+    Returns the same keys as case_scores' voxel part, so summarize() works on it.
+    """
+    voxels = voxel_metrics(prediction, target, np.ones(np.shape(target), dtype=np.uint8))
+    return {k: voxels[k] for k in ("dice", "precision", "recall")}
+
+
 def summarize(rows, seed=0, resamples=2000):
     """Mean per-patient Dice with a patient bootstrap 95% CI, plus pooled detection."""
     dice = np.array(

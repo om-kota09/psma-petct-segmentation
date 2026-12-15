@@ -5,7 +5,14 @@ import numpy as np
 import pytest
 import torch
 
-from petct.evaluation.cohort_eval import agreement, icc_a1, patient_features, summarize
+from petct.evaluation.cohort_eval import (
+    agreement,
+    case_scores,
+    dice_on_volume,
+    icc_a1,
+    patient_features,
+    summarize,
+)
 from petct.evaluation.radiomics import lesion_features
 from petct.imaging.suv import suv_factor
 from petct.models.unet import LesionUNet, UNetConfig
@@ -122,6 +129,22 @@ def test_summarize_counts_missed_patients_as_zero_dice():
     summary = summarize(rows, resamples=50)
     assert summary["mean_dice"] == pytest.approx(0.4)
     assert summary["lesion_sensitivity"] == pytest.approx(2 / 3)
+
+
+def test_plane_scoring_ignores_false_positives_off_the_encoded_planes():
+    target = np.zeros((6, 8, 8), np.uint8)
+    target[1, 2:4, 2:4] = 1
+    known = np.zeros_like(target)
+    known[1] = 1  # the SEG encodes only the lesion plane
+    prediction = target.copy()
+    prediction[4, 5:7, 5:7] = 1  # a false positive on a plane the SEG left out
+    planes = case_scores(prediction, target, known)
+    volume = dice_on_volume(prediction, target)
+    assert planes["dice"] == 1.0 and planes["precision"] == 1.0
+    assert volume["dice"] == pytest.approx(2 * 4 / (2 * 4 + 4))
+    assert volume["precision"] == 0.5 and volume["recall"] == 1.0
+    assert planes["false_positive_components"] == 1  # detection still sees it
+    assert dice_on_volume(np.zeros_like(target), np.zeros_like(target))["dice"] is None
 
 
 def test_network_inputs_and_padding():

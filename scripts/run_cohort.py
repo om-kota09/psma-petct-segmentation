@@ -9,6 +9,8 @@
   postprocess  pick a minimum component volume and SUVmax floor on
             validation, then score the test patients once with them
   locate-fp  describe where false-positive components sit (validation only)
+  dice-scope  compare Dice on annotated planes with whole-volume Dice
+            (validation only)
 
 The dataset stays outside the repo. Outputs go under --outputs.
 """
@@ -30,6 +32,7 @@ from petct.evaluation.cohort_eval import (
     LESION_FEATURES,
     agreement,
     case_scores,
+    dice_on_volume,
     filter_components,
     matched_lesion_pairs,
     native_probability,
@@ -387,6 +390,59 @@ def command_locate_fp(args):
     print(json.dumps(result, indent=1), flush=True)
 
 
+def command_dice_scope(args):
+    """Validation patients only: how much does scoring on annotated planes flatter Dice?
+
+    TCIA's SEG objects encode only lesion-bearing planes, and voxel metrics are
+    scored on the encoded planes. This scores the same predictions on the whole
+    native volume as well, for the model (with and without the chosen filter)
+    and for the SUV baseline. The test set is never opened here.
+    """
+    torch.set_num_threads(args.threads)
+    run_dir = args.outputs / "runs" / args.run
+    model, config, _ = load_model(run_dir)
+    tuning = json.loads((run_dir / "validation_tuning.json").read_text(encoding="utf-8"))
+    t_model, t_suv = float(tuning["model_threshold"]), float(tuning["suv_threshold"])
+    floors = tuple(
+        json.loads((run_dir / "postprocess_tuning.json").read_text(encoding="utf-8"))["chosen"]
+    )
+    methods = ("model", "model_filtered", "baseline")
+    rows = {(m, scope): [] for m in methods for scope in ("planes", "volume")}
+    planes = []
+    for folder in partition_folders(args.outputs, "validation"):
+        suv_image, mask_image, known_image = native_reference(folder)
+        suv = sitk.GetArrayFromImage(suv_image)
+        target = sitk.GetArrayFromImage(mask_image)
+        known = sitk.GetArrayFromImage(known_image)
+        probability = native_probability(
+            model, folder, config.model.modality, config.model.patch_size, mask_image
+        )
+        prediction = (probability >= t_model).astype(np.uint8)
+        masks = {
+            "model": prediction,
+            "model_filtered": filter_components(prediction, suv, spacing_zyx(mask_image), *floors),
+            "baseline": (suv >= t_suv).astype(np.uint8),
+        }
+        for name, mask in masks.items():
+            rows[(name, "planes")].append(case_scores(mask, target, known))
+            rows[(name, "volume")].append(
+                {**case_scores(mask, target, known), **dice_on_volume(mask, target)}
+            )
+        planes.append(float(known.any(axis=(1, 2)).mean()))
+        print("scoped", folder.name, flush=True)
+    result = {
+        "model_threshold": t_model,
+        "suv_threshold": t_suv,
+        "filter": {"min_volume_ml": floors[0], "min_suvmax": floors[1]},
+        "median_share_of_planes_annotated": float(np.median(planes)),
+        "dice": {f"{name}_{scope}": summarize(r) for (name, scope), r in rows.items()},
+    }
+    (run_dir / "dice_scope_validation.json").write_text(
+        json.dumps(result, indent=1), encoding="utf-8"
+    )
+    print(json.dumps(result, indent=1), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -426,6 +482,10 @@ def main():
     locate.add_argument("--outputs", type=Path, default=Path("outputs/cohort"))
     locate.add_argument("--run", required=True)
     locate.add_argument("--threads", type=int, default=4)
+    scope = sub.add_parser("dice-scope")
+    scope.add_argument("--outputs", type=Path, default=Path("outputs/cohort"))
+    scope.add_argument("--run", required=True)
+    scope.add_argument("--threads", type=int, default=4)
     args = parser.parse_args()
     commands = {
         "prepare": command_prepare,
@@ -433,6 +493,7 @@ def main():
         "evaluate": command_evaluate,
         "postprocess": command_postprocess,
         "locate-fp": command_locate_fp,
+        "dice-scope": command_dice_scope,
     }
     commands[args.command](args)
 
