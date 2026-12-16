@@ -404,11 +404,18 @@ their hottest cores, and it also picks up the bladder, which is bright but not
 a lesion. In the figure the bladder is the unlabeled blob beside the outlined
 lesion.
 
-## Results on real data (smoke run, earlier)
+## Earlier smoke run (3 patients)
 
 Before the full-cohort run, the pipeline was run on three patients: one
 each for training, validation and testing, with 2 epochs of CPU training on 8
-patches per study. The test patient has 6 reference lesion components.
+patches per study. It was a check that the code runs end to end on real DICOM,
+not a model result: the tiny networks predicted far too much foreground (Dice
+below 0.002) and lost to a simple threshold.
+
+<details>
+<summary>Smoke run tables</summary>
+
+The test patient has 6 reference lesion components.
 
 <!-- smoke-table:start -->
 | Method | Dice | Recall | Lesions detected | FP components |
@@ -440,6 +447,8 @@ Gaps in that smoke run, which the full-cohort run above has since closed: SUV wa
 computed, and radiomics was deferred. Still open: PET/CT alignment has not
 been fully reviewed, and a SwinUNETR model was only checked with synthetic
 forward passes, never trained.
+
+</details>
 
 ## Running it
 
