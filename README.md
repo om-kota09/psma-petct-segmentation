@@ -44,10 +44,10 @@ Details, method and limitations are in
 released checkpoint has a [model card](docs/MODEL_CARD.md), and
 [`petct-predict`](#run-the-model-on-a-new-study) runs it on a new study.
 
-I built this after my summer 2026 research fellowship at Stanford Medicine.
-The faculty I worked with encouraged me to take it on and suggested the
-problem and the general approach. It is a personal project, separate from
-Stanford, and it uses only the public dataset described below.
+I started this work during my summer 2026 research fellowship at Stanford
+Medicine. This public version was rebuilt and extended afterward, using only
+the public dataset described below. It is not an official Stanford project and
+contains no Stanford data.
 
 Not for clinical use. This is an educational/research project.
 
