@@ -27,6 +27,7 @@ from petct.imaging.suv import suv_factor
 BODY_HU = -500
 CROP_MARGIN = 4
 EVALUATION_PARTITIONS = ("validation", "test")
+STORED_ARRAYS = ("suv", "ct", "mask", "annotation_valid", "image_valid")
 
 
 def cohort_splits(cohort_rows, privacy, seed=42, ratios=(0.7, 0.15, 0.15)):
@@ -61,6 +62,52 @@ def body_box(valid, ct):
     ]
 
 
+def model_grid_arrays(suv, ct, mask, known, spacing=(4.0, 4.0, 4.0)):
+    """Resample to the model grid, crop to the body and cast the arrays as stored.
+
+    Returns (images, stored, crop_zyx): the uncropped model-grid images from
+    preprocess, the cropped arrays (float16 SUV, int16 CT, uint8 masks) and the box.
+    """
+    images, _ = preprocess(suv, ct, mask, known, list(spacing))
+    arrays = {
+        "suv": sitk.GetArrayFromImage(images["pet_recorded_units"]),
+        "ct": sitk.GetArrayFromImage(images["ct_scaled"]),
+        "mask": sitk.GetArrayFromImage(images["mask"]),
+        "annotation_valid": sitk.GetArrayFromImage(images["annotation_valid"]),
+        "image_valid": sitk.GetArrayFromImage(images["image_valid"]),
+    }
+    box = body_box(arrays["image_valid"] > 0, arrays["ct"])
+    window = tuple(slice(a, b) for a, b in box)
+    stored = {
+        "suv": np.clip(arrays["suv"][window], 0, 6e4).astype(np.float16),
+        "ct": np.clip(arrays["ct"][window], -1024, 3071).astype(np.int16),
+    }
+    for name in ("mask", "annotation_valid", "image_valid"):
+        stored[name] = arrays[name][window].astype(np.uint8)
+    return images, stored, box
+
+
+def unlabelled_model_grid(suv, ct, spacing=(4.0, 4.0, 4.0)):
+    """model_grid_arrays for a study without a reference segmentation.
+
+    The empty mask only feeds the mask outputs; SUV, CT and image validity are the
+    same as for a segmented study.
+    """
+    empty = sitk.Image(suv.GetSize(), sitk.sitkUInt8)
+    empty.CopyInformation(suv)
+    return model_grid_arrays(suv, ct, empty, empty, spacing)
+
+
+def grid_record(grid):
+    """JSON description of a SimpleITK grid, as stored in meta.json."""
+    return {
+        "size_xyz": list(grid.GetSize()),
+        "spacing_xyz": list(grid.GetSpacing()),
+        "origin_xyz": list(grid.GetOrigin()),
+        "direction": list(grid.GetDirection()),
+    }
+
+
 def prepare_study(patient_dir, destination, partition, spacing=(4.0, 4.0, 4.0)):
     """Read one patient's CT/PT/SEG study and write the training arrays."""
     objects, _, _ = discover(patient_dir)
@@ -76,38 +123,21 @@ def prepare_study(patient_dir, destination, partition, spacing=(4.0, 4.0, 4.0)):
     ct, _ = load_volume(selected["ct"])
     mask, known = load_mask(selected["seg"], pet, frames)
     suv = sitk.Cast(pet, sitk.sitkFloat32) * float(factor)
-    images, metadata = preprocess(suv, ct, mask, known, list(spacing))
-    arrays = {
-        "suv": sitk.GetArrayFromImage(images["pet_recorded_units"]),
-        "ct": sitk.GetArrayFromImage(images["ct_scaled"]),
-        "mask": sitk.GetArrayFromImage(images["mask"]),
-        "annotation_valid": sitk.GetArrayFromImage(images["annotation_valid"]),
-        "image_valid": sitk.GetArrayFromImage(images["image_valid"]),
-    }
-    box = body_box(arrays["image_valid"] > 0, arrays["ct"])
-    window = tuple(slice(a, b) for a, b in box)
+    images, stored, box = model_grid_arrays(suv, ct, mask, known, spacing)
     destination.mkdir(parents=True, exist_ok=False)
-    np.save(destination / "suv.npy", np.clip(arrays["suv"][window], 0, 6e4).astype(np.float16))
-    np.save(destination / "ct.npy", np.clip(arrays["ct"][window], -1024, 3071).astype(np.int16))
-    for name in ("mask", "annotation_valid", "image_valid"):
-        np.save(destination / f"{name}.npy", arrays[name][window].astype(np.uint8))
+    for name in STORED_ARRAYS:
+        np.save(destination / f"{name}.npy", stored[name])
     native_mask = sitk.GetArrayViewFromImage(mask)
-    grid = images["mask"]
     meta = {
         "partition": partition,
-        "grid": {
-            "size_xyz": list(grid.GetSize()),
-            "spacing_xyz": list(grid.GetSpacing()),
-            "origin_xyz": list(grid.GetOrigin()),
-            "direction": list(grid.GetDirection()),
-        },
+        "grid": grid_record(images["mask"]),
         "crop_zyx": box,
         "suv": {"factor": factor, **suv_details},
         "manufacturer": str(getattr(header, "Manufacturer", "")),
         "native_spacing_xyz": list(pet.GetSpacing()),
         "native_lesion_voxels": int(np.count_nonzero(native_mask)),
         "native_lesion_ml": float(np.count_nonzero(native_mask) * np.prod(pet.GetSpacing()) / 1000),
-        "model_grid_lesion_voxels": int(arrays["mask"].sum()),
+        "model_grid_lesion_voxels": int(sitk.GetArrayViewFromImage(images["mask"]).sum()),
     }
     if partition in EVALUATION_PARTITIONS:
         sitk.WriteImage(sitk.Cast(suv, sitk.sitkFloat32), str(destination / "native_suv.nii.gz"))
