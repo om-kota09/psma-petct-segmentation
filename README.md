@@ -343,10 +343,10 @@ MHA. Download the `unet_petct_*` files from the
 [cohort-2026-12 release](https://github.com/om-kota09/psma-petct-segmentation/releases/tag/cohort-2026-12)
 into one folder; they are checked against their SHA-256 digests before loading.
 
-```powershell
-petct-predict --dicom path\to\study --model-dir path\to\release --check   # inputs only, no model
-petct-predict --dicom path\to\study --model-dir path\to\release
-petct-predict --pet-suv pet_suv.nii.gz --ct ct.nii.gz --model-dir path\to\release
+```bash
+petct-predict --dicom path/to/study --model-dir path/to/release --check   # inputs only, no model
+petct-predict --dicom path/to/study --model-dir path/to/release
+petct-predict --pet-suv pet_suv.nii.gz --ct ct.nii.gz --model-dir path/to/release
 ```
 
 Preprocessing and inference are the same code as the evaluation: body-weight
@@ -381,8 +381,8 @@ inference and metrics as the real experiment. Four phantoms train, one
 validates and one is held out for testing. The default run (20 epochs, seed 7)
 takes about two minutes on a laptop CPU:
 
-```powershell
-.venv\Scripts\python.exe scripts/synthetic_demo.py
+```bash
+python scripts/synthetic_demo.py
 ```
 
 <!-- demo-table:start -->
@@ -443,13 +443,32 @@ forward passes, never trained.
 
 ## Running it
 
-Python 3.11 to 3.14. CPU is enough.
+Python 3.11 to 3.14. CPU is enough. Create and activate a virtual environment,
+then install and run the tests.
+
+macOS or Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu   # Linux only: CPU build, no CUDA download
+python -m pip install -e ".[model,dev]"
+python -m pytest -q
+```
+
+Windows (PowerShell):
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\python.exe -m pip install -e ".[model,dev]"
-.venv\Scripts\python.exe -m pytest -q
+.venv\Scripts\Activate.ps1
+python -m pip install -e ".[model,dev]"
+python -m pytest -q
 ```
+
+If PowerShell refuses to run `Activate.ps1`, allow it for the current window
+with `Set-ExecutionPolicy -Scope Process RemoteSigned`. Every command after
+this assumes the environment is active, so the same lines work on all three
+systems; Python accepts forward slashes on Windows too.
 
 The tests use synthetic DICOM fixtures, so they run without the dataset.
 `requirements.lock.txt` pins the exact versions the results were produced with
@@ -463,33 +482,33 @@ To run on the real data, get a subset as described in
 preprocess, audit the reference masks, then train and evaluate.
 
 The full-cohort run uses these commands. Each one resumes where it stopped.
-`scripts\run_cohort.py --help` explains every step, and `status` shows where
+`scripts/run_cohort.py --help` explains every step, and `status` shows where
 a run stands and prints the next command, without loading PyTorch. A step whose
 inputs are missing stops with a one-line hint. The test set is scored once:
 `--test` refuses to overwrite an earlier result, and `--force` keeps the old
 file as `<name>.<UTC time>.json`.
 
-```powershell
-.venv\Scripts\python.exe scripts\download_tcia_cohort.py --root D:\psma --fetch-inventory
-.venv\Scripts\python.exe scripts\run_cohort.py prepare --root D:\psma --outputs outputs\cohort
-.venv\Scripts\python.exe scripts\run_cohort.py train --run unet_petct --epochs 40 --validate-every 5
-.venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_petct          # tune on validation
-.venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_petct --test   # score test once
-.venv\Scripts\python.exe scripts\run_cohort.py train --run unet_pet --modality pet --epochs 40 --validate-every 5   # PET-only comparison
-.venv\Scripts\python.exe scripts\run_cohort.py postprocess --run unet_petct          # tune FP filter on validation
-.venv\Scripts\python.exe scripts\run_cohort.py postprocess --run unet_petct --test   # score it on test once
-.venv\Scripts\python.exe scripts\run_cohort.py locate-fp --run unet_petct            # where FPs sit (validation only)
-.venv\Scripts\python.exe scripts\run_cohort.py dice-scope --run unet_petct           # whole-volume Dice (validation only)
-.venv\Scripts\python.exe scripts\run_cohort.py status                                # where things stand
+```bash
+python scripts/download_tcia_cohort.py --root path/to/psma --fetch-inventory   # about 75 GB
+python scripts/run_cohort.py prepare --root path/to/psma --outputs outputs/cohort
+python scripts/run_cohort.py train --run unet_petct --epochs 40 --validate-every 5
+python scripts/run_cohort.py evaluate --run unet_petct          # tune on validation
+python scripts/run_cohort.py evaluate --run unet_petct --test   # score test once
+python scripts/run_cohort.py train --run unet_pet --modality pet --epochs 40 --validate-every 5   # PET-only comparison
+python scripts/run_cohort.py postprocess --run unet_petct          # tune FP filter on validation
+python scripts/run_cohort.py postprocess --run unet_petct --test   # score it on test once
+python scripts/run_cohort.py locate-fp --run unet_petct            # where FPs sit (validation only)
+python scripts/run_cohort.py dice-scope --run unet_petct           # whole-volume Dice (validation only)
+python scripts/run_cohort.py status                                # where things stand
+python scripts/paired_stats.py                                     # check the paired CIs in summary.json
 ```
 
-On Linux or macOS use `.venv/bin/python` and forward slashes. CI installs the
-CPU build of PyTorch from `https://download.pytorch.org/whl/cpu` first.
+CI runs on Ubuntu and installs the CPU build of PyTorch first, as above.
 
 The Docker image runs the test suite. The default build has no PyTorch, so the
 model tests are skipped; `EXTRAS=model,dev` adds CPU PyTorch as CI does:
 
-```powershell
+```bash
 docker build --build-arg EXTRAS=model,dev -t petct .
 docker run --rm petct
 ```

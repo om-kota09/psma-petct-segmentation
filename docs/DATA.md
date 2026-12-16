@@ -31,9 +31,13 @@ The subset used here:
 
 ## Running the inspector
 
-```powershell
-.venv\Scripts\python.exe scripts/inspect_dataset.py --dataset-root C:\data\psma-subset --max-studies 3 --validate-pixels --qa-studies 3
+```bash
+python scripts/inspect_dataset.py --dataset-root path/to/psma-subset --max-studies 3 --validate-pixels --qa-studies 3
 ```
+
+Run it with the project's virtual environment active (see the README's
+[Running it](../README.md#running-it)); the command is the same on Windows,
+macOS and Linux.
 
 `--metadata-only` reads headers only and is the default. `--validate-pixels`
 decodes every frame. `--qa-studies N` renders review figures for up to N

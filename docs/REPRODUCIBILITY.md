@@ -2,11 +2,13 @@
 
 ## Environments
 
-The main environment needs Python 3.11–3.14:
+The main environment needs Python 3.11–3.14. Create it and activate it as in
+the README's [Running it](../README.md#running-it) (`source .venv/bin/activate`
+on macOS or Linux, `.venv\Scripts\Activate.ps1` in PowerShell). Every command
+on this page assumes it is active, so the same lines work on all three systems.
 
-```powershell
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -e ".[model,dev]"
+```bash
+python -m pip install -e ".[model,dev]"
 ```
 
 The results were produced on Windows with Python 3.14.7, PyTorch 2.14.0 (CPU)
@@ -14,9 +16,9 @@ and MONAI 1.6.0. `requirements.lock.txt` pins those exact versions. These are
 version pins, not hashes, and the lock has only been checked on that platform.
 For the closest match:
 
-```powershell
-.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
-.venv\Scripts\python.exe -m pip install --no-deps -e .
+```bash
+python -m pip install -r requirements.lock.txt
+python -m pip install --no-deps -e .
 ```
 
 The independent SEG check uses highdicom, and on Windows highdicom's JPEG-LS
@@ -30,12 +32,15 @@ outputs\audit_env\Scripts\python.exe -m pip install -r requirements-audit.lock.t
 outputs\audit_env\Scripts\python.exe -m pip install --no-deps -e .
 ```
 
+On macOS or Linux, use `python3.12 -m venv outputs/audit_env` and
+`outputs/audit_env/bin/python` instead. The lock was only checked on Windows.
+
 ## Without the dataset
 
-```powershell
-.venv\Scripts\python.exe -m pytest -q
-.venv\Scripts\python.exe scripts/synthetic_demo.py
-.venv\Scripts\python.exe -m ruff check .
+```bash
+python -m pytest -q
+python scripts/synthetic_demo.py
+python -m ruff check .
 ```
 
 The test suite builds its own small DICOM files and NumPy volumes, so it needs
@@ -48,15 +53,17 @@ platform. To confirm the README's demo table still matches the code, run
 
 Get a subset as described in [DATA.md](DATA.md), then:
 
-```powershell
-$data = Read-Host 'Path to the DICOM subset'
-$out = 'outputs/run1'
-.venv\Scripts\python.exe scripts/inspect_dataset.py --dataset-root $data --output-dir $out --max-studies 3 --validate-pixels --qa-studies 3
-.venv\Scripts\python.exe -m petct.data.splits --pairing-audit "$out/reports/pairing_audit.csv" --output "$out/splits.json" --seed 42 --ratios 0.34 0.33 0.33 --smoke-test
-.venv\Scripts\python.exe -m petct.imaging.preprocess --dataset-root $data --outputs $out --spacing 4 4 4
-outputs\audit_env\Scripts\python.exe -m petct.evaluation.native_baseline --dataset-root $data --outputs $out --tcia-v2-complete-tumor-protocol --audit-highdicom
-.venv\Scripts\python.exe -m petct.training.experiment --dataset-root $data --outputs $out --config configs/core_smoke.yaml --technical-smoke
-.venv\Scripts\python.exe -m petct.training.experiment --dataset-root $data --outputs $out --config configs/core_smoke.yaml --technical-smoke --ablation
+Set two variables first. In bash or zsh: `data=path/to/subset; out=outputs/run1`.
+In PowerShell: `$data = 'path/to/subset'; $out = 'outputs/run1'`. The lines
+below then run unchanged in either shell.
+
+```bash
+python scripts/inspect_dataset.py --dataset-root $data --output-dir $out --max-studies 3 --validate-pixels --qa-studies 3
+python -m petct.data.splits --pairing-audit "$out/reports/pairing_audit.csv" --output "$out/splits.json" --seed 42 --ratios 0.34 0.33 0.33 --smoke-test
+python -m petct.imaging.preprocess --dataset-root $data --outputs $out --spacing 4 4 4
+outputs/audit_env/bin/python -m petct.evaluation.native_baseline --dataset-root $data --outputs $out --tcia-v2-complete-tumor-protocol --audit-highdicom   # Windows: outputs\audit_env\Scripts\python.exe
+python -m petct.training.experiment --dataset-root $data --outputs $out --config configs/core_smoke.yaml --technical-smoke
+python -m petct.training.experiment --dataset-root $data --outputs $out --config configs/core_smoke.yaml --technical-smoke --ablation
 ```
 
 Look at the inspection report and QA figures before going past the first
@@ -67,12 +74,12 @@ and the training step refuses to start until that check has passed.
 
 Follow-up analyses on a finished run:
 
-```powershell
-.venv\Scripts\python.exe -m petct.training.experiment --dataset-root $data --outputs $out --technical-smoke --resume-experiment --quantify
-.venv\Scripts\python.exe -m petct.evaluation.radiomics_readiness --outputs $out
-.venv\Scripts\python.exe -m petct.training.experiment --dataset-root $data --outputs $out --technical-smoke --resume-experiment --error-analysis
-.venv\Scripts\python.exe scripts/profile_pipeline.py --dataset-root $data --outputs $out
-.venv\Scripts\python.exe scripts/update_readme_tables.py --outputs $out
+```bash
+python -m petct.training.experiment --dataset-root $data --outputs $out --technical-smoke --resume-experiment --quantify
+python -m petct.evaluation.radiomics_readiness --outputs $out
+python -m petct.training.experiment --dataset-root $data --outputs $out --technical-smoke --resume-experiment --error-analysis
+python scripts/profile_pipeline.py --dataset-root $data --outputs $out
+python scripts/update_readme_tables.py --outputs $out
 ```
 
 Main outputs: `reports/modality_comparison.csv`, `reports/ablation_comparison.csv`,
@@ -90,18 +97,19 @@ folder for a new run.
 These commands produced the README's full-cohort numbers. Each one can be
 stopped and rerun, and it continues where it left off.
 
-```powershell
-.venv\Scripts\python.exe scripts\download_tcia_cohort.py --root D:\psma --fetch-inventory   # about 75 GB
-.venv\Scripts\python.exe scripts\run_cohort.py prepare --root D:\psma --outputs outputs\cohort
-.venv\Scripts\python.exe scripts\run_cohort.py train --run unet_petct --epochs 40 --steps 250 --validate-every 5
-.venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_petct          # thresholds from validation
-.venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_petct --test   # refuses a second run without --force
-.venv\Scripts\python.exe scripts\run_cohort.py train --run unet_pet --modality pet --epochs 40 --steps 250 --validate-every 5
-.venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_pet
-.venv\Scripts\python.exe scripts\run_cohort.py evaluate --run unet_pet --test
-.venv\Scripts\python.exe scripts\run_cohort.py postprocess --run unet_petct --threads 4
-.venv\Scripts\python.exe scripts\run_cohort.py postprocess --run unet_petct --test --threads 4
-.venv\Scripts\python.exe scripts\run_cohort.py locate-fp --run unet_petct --threads 4
+```bash
+python scripts/download_tcia_cohort.py --root path/to/psma --fetch-inventory   # about 75 GB
+python scripts/run_cohort.py prepare --root path/to/psma --outputs outputs/cohort
+python scripts/run_cohort.py train --run unet_petct --epochs 40 --steps 250 --validate-every 5
+python scripts/run_cohort.py evaluate --run unet_petct          # thresholds from validation
+python scripts/run_cohort.py evaluate --run unet_petct --test   # refuses a second run without --force
+python scripts/run_cohort.py train --run unet_pet --modality pet --epochs 40 --steps 250 --validate-every 5
+python scripts/run_cohort.py evaluate --run unet_pet
+python scripts/run_cohort.py evaluate --run unet_pet --test
+python scripts/run_cohort.py postprocess --run unet_petct --threads 4
+python scripts/run_cohort.py postprocess --run unet_petct --test --threads 4
+python scripts/run_cohort.py locate-fp --run unet_petct --threads 4
+python scripts/run_cohort.py dice-scope --run unet_petct --threads 4
 ```
 
 `prepare` writes `splits.json` (patient-level, seed 42) and records every
@@ -109,9 +117,10 @@ excluded study in `prepare_failures.json`. Training on an Intel i7 laptop CPU
 took about 4 hours, and the test scoring took about 15 minutes.
 
 The paired comparisons in `summary.json` (PET+CT against the threshold, PET+CT
-against PET only, and the filter against no filter) come from
-`scripts/paired_stats.py`. It reads the per-patient rows that `evaluate --test`
-and `postprocess --test` wrote and resamples patients with replacement (2000
+against PET only, and the filter against no filter) were first computed with
+one-off code that was never committed. `scripts/paired_stats.py` now
+recomputes them from the per-patient rows that `evaluate --test` and
+`postprocess --test` wrote. It resamples patients with replacement (2000
 resamples, seed 0), keeping both methods' scores for a patient together.
 Nothing is rescored. By default it checks the stored values and exits 1 on any
 difference; `--write` updates them. On the December run all 20 fields match.
