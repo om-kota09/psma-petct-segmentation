@@ -27,7 +27,7 @@ Paired comparisons on the same patients, recomputed by
 | PET+CT minus threshold, Dice | +0.24 (0.16 to 0.32) | better in 37 of 49 |
 | PET+CT minus PET only, Dice | +0.03 (−0.01 to 0.08) | better in 33, worse in 12, 4 ties |
 | Filter minus no filter, Dice | +0.008 (0.001 to 0.018) | up in 21, down in 8 |
-| Filter minus no filter, FP components | −10.3 (−12.6 to −8.3) | all 55 patients |
+| Filter minus no filter, FP components | −10.3 (−12.6 to −8.3) | fewer in 51 of 55, unchanged in 4 |
 
 The model clearly beats the threshold. The CT gain is not established, since
 its interval includes zero. The filter removes about 10 false-positive

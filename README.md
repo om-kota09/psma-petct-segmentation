@@ -268,27 +268,33 @@ The trained PET+CT checkpoint is attached to the
 ### How this relates to autoPET and nnU-Net
 
 This data is well known. The collection's 597 studies from LMU Munich were the
-PSMA half of the MICCAI autoPET III challenge, next to FDG PET/CT from
-Tübingen, and were used again in autoPET IV
-([challenge overview](https://arxiv.org/abs/2605.05775)). Many entries, and the
-challenge's own baselines, build on
+PSMA part of the MICCAI 2024 autoPET III challenge, next to 1,014 FDG PET/CT
+studies from Tübingen ([autoPET III report](https://arxiv.org/abs/2605.05775)).
+The challenge distributed its own copy with extra anonymization of the head.
+Many entries, and the challenge's own baselines, build on
 [nnU-Net](https://doi.org/10.1038/s41592-020-01008-z), which configures itself
 to a dataset and trains near native resolution on a GPU.
 
 The numbers here are not directly comparable with autoPET results:
 
 - autoPET scores Dice over the whole volume, along with false-positive and
-  false-negative volume in mL. The headline Dice here is on lesion-bearing
-  planes; the validation whole-volume Dice of 0.44 is the closer match.
-- autoPET's test set is hidden and spans both tracers and other centres. The
-  test set here is 55 patients from the same collection.
-- This run uses one randomly chosen study per patient (363 usable patients,
-  out of 597 studies in all), a 4 mm grid and a laptop CPU budget.
+  false-negative volume in mL from 18-connected components. The headline Dice
+  here is on lesion-bearing planes, and false positives are counted as
+  26-connected components rather than measured in mL. The whole-volume Dice of
+  0.44 is the closer match, but it is on validation, which also chose the
+  checkpoint and thresholds, so it is not a test score.
+- autoPET III's test set is held out behind container submissions and mixes FDG
+  and PSMA studies from both centres. The test set here is 55 patients from the
+  LMU collection only.
+- This run uses one randomly chosen study for each of 363 usable patients (the
+  collection has 378 patients and 597 studies), a 4 mm grid and a laptop CPU
+  budget.
 
-What this project adds is the pipeline around the network: SUV conversion
-straight from DICOM that refuses headers it can't trust, pseudonymous
-patient-level splits, a test set scored once with code that refuses to rescore
-it, paired patient-bootstrap comparisons, and per-lesion radiomics agreement.
+What this project focuses on is the pipeline around the network: SUV
+conversion straight from DICOM that refuses headers it can't trust,
+pseudonymous patient-level splits, a test set scored once (rescoring needs
+`--force` and keeps the first result), paired patient-bootstrap comparisons,
+and per-lesion radiomics agreement.
 An nnU-Net trained on the same split is the obvious baseline to add next.
 
 ## How the pipeline works
@@ -530,13 +536,18 @@ python scripts/run_cohort.py train --run unet_petct --epochs 40 --validate-every
 python scripts/run_cohort.py evaluate --run unet_petct          # tune on validation
 python scripts/run_cohort.py evaluate --run unet_petct --test   # score test once
 python scripts/run_cohort.py train --run unet_pet --modality pet --epochs 40 --validate-every 5   # PET-only comparison
+python scripts/run_cohort.py evaluate --run unet_pet
+python scripts/run_cohort.py evaluate --run unet_pet --test
 python scripts/run_cohort.py postprocess --run unet_petct          # tune FP filter on validation
 python scripts/run_cohort.py postprocess --run unet_petct --test   # score it on test once
 python scripts/run_cohort.py locate-fp --run unet_petct            # where FPs sit (validation only)
 python scripts/run_cohort.py dice-scope --run unet_petct           # whole-volume Dice (validation only)
 python scripts/run_cohort.py status                                # where things stand
-python scripts/paired_stats.py                                     # check the paired CIs in summary.json
+python scripts/paired_stats.py                                     # paired CIs, checked against summary.json
 ```
+
+`paired_stats.py` compares against the committed December summary, so on a new
+split it reports differences; `--summary <your copy> --write` records your own.
 
 CI runs on Ubuntu and installs the CPU build of PyTorch first, as above.
 

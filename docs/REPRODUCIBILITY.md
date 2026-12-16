@@ -53,17 +53,20 @@ platform. To confirm the README's demo table still matches the code, run
 
 Get a subset as described in [DATA.md](DATA.md), then:
 
-Set two variables first. In bash or zsh: `data=path/to/subset; out=outputs/run1`.
-In PowerShell: `$data = 'path/to/subset'; $out = 'outputs/run1'`. The lines
-below then run unchanged in either shell.
+Set three variables first. In bash or zsh:
+`data=path/to/subset; out=outputs/run1; audit=outputs/audit_env/bin/python`.
+In PowerShell:
+`$data = 'path/to/subset'; $out = 'outputs/run1'; $audit = 'outputs\audit_env\Scripts\python.exe'`.
+The lines below then run unchanged in either shell, except that PowerShell
+needs `& "$audit"` in place of `"$audit"` on the audit line.
 
 ```bash
-python scripts/inspect_dataset.py --dataset-root $data --output-dir $out --max-studies 3 --validate-pixels --qa-studies 3
+python scripts/inspect_dataset.py --dataset-root "$data" --output-dir "$out" --max-studies 3 --validate-pixels --qa-studies 3
 python -m petct.data.splits --pairing-audit "$out/reports/pairing_audit.csv" --output "$out/splits.json" --seed 42 --ratios 0.34 0.33 0.33 --smoke-test
-python -m petct.imaging.preprocess --dataset-root $data --outputs $out --spacing 4 4 4
-outputs/audit_env/bin/python -m petct.evaluation.native_baseline --dataset-root $data --outputs $out --tcia-v2-complete-tumor-protocol --audit-highdicom   # Windows: outputs\audit_env\Scripts\python.exe
-python -m petct.training.experiment --dataset-root $data --outputs $out --config configs/core_smoke.yaml --technical-smoke
-python -m petct.training.experiment --dataset-root $data --outputs $out --config configs/core_smoke.yaml --technical-smoke --ablation
+python -m petct.imaging.preprocess --dataset-root "$data" --outputs "$out" --spacing 4 4 4
+"$audit" -m petct.evaluation.native_baseline --dataset-root "$data" --outputs "$out" --tcia-v2-complete-tumor-protocol --audit-highdicom
+python -m petct.training.experiment --dataset-root "$data" --outputs "$out" --config configs/core_smoke.yaml --technical-smoke
+python -m petct.training.experiment --dataset-root "$data" --outputs "$out" --config configs/core_smoke.yaml --technical-smoke --ablation
 ```
 
 Look at the inspection report and QA figures before going past the first
@@ -75,11 +78,11 @@ and the training step refuses to start until that check has passed.
 Follow-up analyses on a finished run:
 
 ```bash
-python -m petct.training.experiment --dataset-root $data --outputs $out --technical-smoke --resume-experiment --quantify
-python -m petct.evaluation.radiomics_readiness --outputs $out
-python -m petct.training.experiment --dataset-root $data --outputs $out --technical-smoke --resume-experiment --error-analysis
-python scripts/profile_pipeline.py --dataset-root $data --outputs $out
-python scripts/update_readme_tables.py --outputs $out
+python -m petct.training.experiment --dataset-root "$data" --outputs "$out" --technical-smoke --resume-experiment --quantify
+python -m petct.evaluation.radiomics_readiness --outputs "$out"
+python -m petct.training.experiment --dataset-root "$data" --outputs "$out" --technical-smoke --resume-experiment --error-analysis
+python scripts/profile_pipeline.py --dataset-root "$data" --outputs "$out"
+python scripts/update_readme_tables.py --outputs "$out"
 ```
 
 Main outputs: `reports/modality_comparison.csv`, `reports/ablation_comparison.csv`,
@@ -123,7 +126,9 @@ recomputes them from the per-patient rows that `evaluate --test` and
 `postprocess --test` wrote. It resamples patients with replacement (2000
 resamples, seed 0), keeping both methods' scores for a patient together.
 Nothing is rescored. By default it checks the stored values and exits 1 on any
-difference; `--write` updates them. On the December run all 20 fields match.
+difference; `--write` updates them. On the December run all 23 fields match.
+It checks against the committed December summary, so on a new split it will
+report differences; pass `--summary <your copy> --write` to record your own.
 
 ### Using the released checkpoint
 
@@ -173,7 +178,7 @@ between a run and its resume.
 
 ## Test coverage
 
-266 tests, all of which run without the dataset.
+277 tests, all of which run without the dataset.
 
 | Area | Where | What is checked |
 |---|---|---|

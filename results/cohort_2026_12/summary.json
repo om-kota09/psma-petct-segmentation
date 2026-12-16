@@ -824,7 +824,7 @@
    "pet_better": 12,
    "ties": 4
   },
-  "lesion_free_mean_fp_components_model": 28.6667
+  "lesion_free_mean_fp_components_model": 28.666666666666668
  },
  "petct_postprocessing": {
   "note": "Components of the PET+CT prediction dropped below a minimum volume and/or SUVmax floor. Grid and selection rule fixed before tuning; chosen on validation only; test scored once.",
@@ -930,7 +930,10 @@
     "unfiltered": 28.166666666666668,
     "filtered": 18.5
    },
-   "bootstrap": "patient-level, 2000 resamples, seed 0"
+   "bootstrap": "patient-level, 2000 resamples, seed 0",
+   "fp_down": 51,
+   "fp_unchanged": 4,
+   "fp_up": 0
   }
  },
  "petct_false_positive_locations": {

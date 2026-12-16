@@ -143,14 +143,28 @@ def test_write_then_check_round_trips(tmp_path, capsys):
     assert written["pet_only"]["paired_vs_petct"]["bootstrap"] == BOOTSTRAP
     assert written["pet_only"]["paired_vs_petct"]["petct_better"] == 1
     assert written["pet_only"]["paired_vs_petct"]["ties"] == 1
-    assert written["petct_postprocessing"]["test"]["lesion_free_fp_per_patient"] == {
-        "unfiltered": 6.0,
-        "filtered": 3.0,
-    }
+    filtered = written["petct_postprocessing"]["test"]
+    assert filtered["lesion_free_fp_per_patient"] == {"unfiltered": 6.0, "filtered": 3.0}
+    assert (filtered["fp_down"], filtered["fp_unchanged"], filtered["fp_up"]) == (3, 0, 0)
+
+    # Pin the intervals to a hand-rolled resample, so a change of seed, order or
+    # method in derive() fails here rather than only on the real run.
+    def resample(diff, rng):
+        diff = np.asarray(diff, dtype=float)
+        boot = [diff[rng.integers(diff.size, size=diff.size)].mean() for _ in range(2000)]
+        return [np.percentile(boot, 2.5), np.percentile(boot, 97.5)]
+
+    assert written["test_extra"]["paired_dice_difference_ci95"] == pytest.approx(
+        resample([0.5, 0.1], np.random.default_rng(0))
+    )
+    shared = np.random.default_rng(0)  # filter Dice first, then FP from the same stream
+    assert filtered["paired_dice_ci95"] == pytest.approx(resample([0.02, 0.0], shared))
+    assert filtered["paired_fp_ci95"] == pytest.approx(resample([-1, -2, -3], shared))
+    assert filtered["paired_fp_difference_per_patient"] == pytest.approx(-2.0)
 
     capsys.readouterr()
     assert script.main(args) == 0
-    assert "20 of 20 fields match" in capsys.readouterr().out
+    assert "23 of 23 fields match" in capsys.readouterr().out
 
 
 def test_check_reports_a_changed_value(tmp_path, capsys):
@@ -169,7 +183,34 @@ def test_check_reports_a_changed_value(tmp_path, capsys):
     assert script.main(args + ["--check"]) == 1
     out = capsys.readouterr().out
     assert "test_extra.patients_model_better" in out
-    assert "19 of 20 fields match" in out
+    assert "22 of 23 fields match" in out
+
+
+def test_check_treats_missing_fields_and_retyped_counts_as_differences(tmp_path, capsys):
+    script = load_script()
+    runs = tmp_path / "runs"
+    write_runs(runs)
+    summary = tmp_path / "summary.json"
+    args = ["--summary", str(summary), "--runs", str(runs)]
+    script.main(args + ["--write"])
+
+    data = json.loads(summary.read_text(encoding="utf-8"))
+    del data["petct_postprocessing"]["test"]["fp_up"]
+    data["test_extra"]["lesion_free_patients"] = 1.0
+    summary.write_text(json.dumps(data), encoding="utf-8")
+    capsys.readouterr()
+    assert script.main(args) == 1
+    out = capsys.readouterr().out
+    assert "petct_postprocessing.test.fp_up: stored missing" in out
+    assert "test_extra.lesion_free_patients: stored 1.0" in out
+
+
+def test_check_without_a_summary_says_how_to_create_one(tmp_path):
+    script = load_script()
+    runs = tmp_path / "runs"
+    write_runs(runs)
+    with pytest.raises(SystemExit, match="--write"):
+        script.main(["--summary", str(tmp_path / "absent.json"), "--runs", str(runs)])
 
 
 def test_missing_results_explain_where_they_come_from(tmp_path):

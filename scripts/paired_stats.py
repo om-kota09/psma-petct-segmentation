@@ -113,6 +113,9 @@ def derive(runs):
         ("petct_postprocessing", "test", "dice_down"): filter_dice["worse"],
         ("petct_postprocessing", "test", "paired_fp_difference_per_patient"): filter_fp["mean"],
         ("petct_postprocessing", "test", "paired_fp_ci95"): filter_fp["ci95"],
+        ("petct_postprocessing", "test", "fp_down"): filter_fp["worse"],
+        ("petct_postprocessing", "test", "fp_unchanged"): filter_fp["ties"],
+        ("petct_postprocessing", "test", "fp_up"): filter_fp["better"],
         ("petct_postprocessing", "test", "lesion_free_fp_per_patient"): {
             "unfiltered": lesion_free_false_positives(post["cases_unfiltered"]),
             "filtered": lesion_free_false_positives(post["cases_filtered"]),
@@ -121,14 +124,25 @@ def derive(runs):
     }
 
 
+MISSING = object()
+
+
 def same(a, b):
+    """Equal up to TOLERANCE for floats; a missing field never matches."""
+    if a is MISSING or b is MISSING:
+        return False
     if isinstance(a, dict) and isinstance(b, dict):
         return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
     if isinstance(a, list) and isinstance(b, list):
         return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b, strict=True))
     if isinstance(a, bool) or isinstance(b, bool):
         return a is b
+    if isinstance(a, int) and isinstance(b, int):
+        return a == b
     if isinstance(a, int | float) and isinstance(b, int | float):
+        # A count must stay an integer; only real-valued fields get a tolerance.
+        if isinstance(a, int) != isinstance(b, int):
+            return False
         return math.isclose(a, b, rel_tol=0, abs_tol=TOLERANCE)
     return a == b
 
@@ -137,7 +151,7 @@ def lookup(summary, path):
     node = summary
     for key in path:
         if not isinstance(node, dict) or key not in node:
-            return None
+            return MISSING
         node = node[key]
     return node
 
@@ -152,7 +166,7 @@ def assign(summary, path, value):
 def build_parser():
     parser = argparse.ArgumentParser(
         description=__doc__.split("\n\n")[0],
-        epilog="Default is --check. Paths are relative to the repository root.",
+        epilog="Default is --check. Relative paths are taken from the repository root.",
     )
     parser.add_argument("--summary", type=Path, default=DEFAULT_SUMMARY, help="summary.json")
     parser.add_argument(
@@ -166,7 +180,14 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    summary = json.loads(args.summary.read_text(encoding="utf-8"))
+    args.summary = args.summary if args.summary.is_absolute() else ROOT / args.summary
+    args.runs = args.runs if args.runs.is_absolute() else ROOT / args.runs
+    if args.summary.exists():
+        summary = json.loads(args.summary.read_text(encoding="utf-8"))
+    elif args.write:
+        summary = {}
+    else:
+        raise SystemExit(f"missing {args.summary.as_posix()}; pass --write to create it")
     derived = derive(args.runs)
 
     differences = [
@@ -181,7 +202,8 @@ def main(argv=None):
         print(f"wrote {len(derived)} fields to {args.summary.as_posix()}")
         return 0
     for path, stored, value in differences:
-        print(f"{'.'.join(path)}: stored {json.dumps(stored)}, derived {json.dumps(value)}")
+        shown = "missing" if stored is MISSING else json.dumps(stored)
+        print(f"{'.'.join(path)}: stored {shown}, derived {json.dumps(value)}")
     print(
         f"{len(derived) - len(differences)} of {len(derived)} fields match "
         f"(tolerance {TOLERANCE:g})"
