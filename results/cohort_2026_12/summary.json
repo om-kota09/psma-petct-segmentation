@@ -823,7 +823,8 @@
    "petct_better": 33,
    "pet_better": 12,
    "ties": 4
-  }
+  },
+  "lesion_free_mean_fp_components_model": 28.6667
  },
  "petct_postprocessing": {
   "note": "Components of the PET+CT prediction dropped below a minimum volume and/or SUVmax floor. Grid and selection rule fixed before tuning; chosen on validation only; test scored once.",
