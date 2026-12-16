@@ -222,3 +222,23 @@ def test_resume_allows_speed_settings_but_not_training_changes():
     assert not same_run(base, changed)
     other_model = {**base, "model": {**base["model"], "modality": "pet_ct"}}
     assert not same_run(base, other_model)
+
+
+def test_checkpoint_loader_checks_digest_and_refuses_pickled_objects(tmp_path):
+    from petct.models.checkpoint import load_checkpoint, sha256
+
+    good = tmp_path / "model.pt"
+    torch.save({"model": {"w": torch.ones(2)}, "epoch": 3}, good)
+    state, digest = load_checkpoint(good, sha256(good))
+    assert state["epoch"] == 3 and digest == sha256(good)
+    with pytest.raises(ValueError, match="SHA-256"):
+        load_checkpoint(good, "0" * 64)
+    released_name = tmp_path / "unet_petct_epoch40.pt"
+    released_name.write_bytes(good.read_bytes())
+    with pytest.raises(ValueError, match="not the released one"):
+        load_checkpoint(released_name)
+
+    unsafe = tmp_path / "unsafe.pt"
+    torch.save({"model": {}, "extra": SimpleNamespace(a=1)}, unsafe)  # any non-tensor object
+    with pytest.raises(Exception, match="(?i)weights_only|unsupported|global"):
+        load_checkpoint(unsafe)

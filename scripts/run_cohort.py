@@ -45,6 +45,7 @@ from petct.evaluation.fp_regions import (
     native_ct,
     summarize_false_positives,
 )
+from petct.models.checkpoint import load_checkpoint
 from petct.models.unet import LesionUNet, UNetConfig
 from petct.training.streaming import Case, StreamingConfig, train
 
@@ -144,7 +145,7 @@ def command_train(args):
 
 
 def load_model(run_dir):
-    state = torch.load(run_dir / "best.pt", map_location="cpu", weights_only=False)
+    state, _ = load_checkpoint(run_dir / "best.pt")
     config = StreamingConfig.model_validate(
         json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
     )

@@ -184,7 +184,7 @@ def train(config, train_folders, validation_folders, run_dir, resume=True):
     criterion = SegmentationLoss(config.loss)
     state = {"epoch": 0, "history": [], "best": -math.inf}
     if resume and (run_dir / "last.pt").exists():
-        saved = torch.load(run_dir / "last.pt", map_location="cpu", weights_only=False)
+        saved = torch.load(run_dir / "last.pt", map_location="cpu", weights_only=True)
         if not same_run(saved["config"], config.model_dump()):
             raise ValueError("Saved run used a different configuration")
         model.load_state_dict(saved["model"])

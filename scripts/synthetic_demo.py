@@ -277,7 +277,7 @@ def main():
         run_dir = args.output / "training" / modality
         model, report = fit(config, train, validation, run_dir)
         # Evaluate the checkpoint with the lowest validation loss, as the real experiment does.
-        model.load_state_dict(torch.load(run_dir / "best.pt", weights_only=False)["model"])
+        model.load_state_dict(torch.load(run_dir / "best.pt", weights_only=True)["model"])
         prediction = predict(model, test_arrays, modality, test_grid, test_mask)
         results[f"unet_{modality}"] = score(prediction, native_target)
         results[f"unet_{modality}"]["best_validation_loss"] = min(
