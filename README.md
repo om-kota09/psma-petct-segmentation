@@ -17,6 +17,8 @@ for 55 held-out test patients:
 | U-Net, PET+CT | **0.53 (0.45–0.59)** | **73.0%** | 37.7 |
 | U-Net, PET+CT + SUVmax ≥ 3 filter | **0.53 (0.46–0.60)** | 71.4% | **27.4** |
 
+![Test set, 55 patients. A: mean Dice with 95% CI: SUV ≥ 4 threshold 0.28 (0.21–0.35), U-Net PET only 0.49 (0.42–0.56), U-Net PET+CT 0.53 (0.45–0.59), PET+CT with SUVmax ≥ 3 filter 0.53 (0.46–0.60). B: paired Dice differences: PET+CT minus threshold +0.24 (0.16–0.32), PET+CT minus PET only +0.03 (−0.01 to 0.08, includes zero), filter minus no filter +0.008 (0.001–0.018). C: lesions detected against false-positive components per patient: threshold 71.6% at 93.8, PET only 62.2% at 34.0, PET+CT 73.0% at 37.7, filtered 71.4% at 27.4.](docs/figures/results_overview.svg)
+
 Dice here is scored only on the PET planes that contain a lesion, which is how
 the dataset's SEG files are encoded. That makes it higher than whole-volume
 Dice: on validation, 0.60 against 0.44 for PET+CT.
@@ -38,7 +40,9 @@ Dice: on validation, 0.60 against 0.44 for PET+CT.
   and pelvis, where PSMA tracer normally collects.
 
 Details, method and limitations are in
-[Results on the full cohort](#results-on-the-full-cohort-december-2026).
+[Results on the full cohort](#results-on-the-full-cohort-december-2026). The
+released checkpoint has a [model card](docs/MODEL_CARD.md), and
+[`petct-predict`](#run-the-model-on-a-new-study) runs it on a new study.
 
 I built this after my summer 2026 research fellowship at Stanford Medicine.
 The faculty I worked with encouraged me to take it on and suggested the
@@ -50,6 +54,7 @@ Not for clinical use. This is an educational/research project.
 **Contents:** [Data](#data) ·
 [Full-cohort results](#results-on-the-full-cohort-december-2026) ·
 [How the pipeline works](#how-the-pipeline-works) ·
+[Run the model on a new study](#run-the-model-on-a-new-study) ·
 [Synthetic demo](#synthetic-demo) · [Running it](#running-it) ·
 [Layout](#layout) · [Next steps](#next-steps)
 
@@ -165,6 +170,8 @@ the predicted masks (`petct.evaluation.radiomics`). They cover shape,
 SUVmax/mean/peak, total lesion uptake, and first-order and 3D GLCM texture.
 1,115 test lesions overlap a PET+CT prediction. Each one is compared with the
 predicted component that overlaps it most.
+
+![ICC(2,1) between features from predicted and reference lesion outlines on the test set, for PET+CT and PET only. Uptake features such as SUVmax agree well for both models; volume and maximum diameter agree better with CT. The two models are scored on different matched-lesion sets, so this is not a paired comparison.](docs/figures/radiomics_agreement.svg)
 
 Features driven by the hottest voxels agree closely. That is largely because
 the predicted component usually contains the lesion's peak: the median
@@ -327,6 +334,43 @@ volume's 99th percentile, augments with small shifts and intensity jitter, and
 stops early on validation loss. [docs/METHOD.md](docs/METHOD.md) describes both
 engines.
 
+## Run the model on a new study
+
+`petct-predict` runs the released PET+CT U-Net on one study that has no
+reference segmentation. Give it a folder with one PT and one CT DICOM series
+(any SEG is ignored), or a PET already converted to SUV plus a CT, as NIfTI or
+MHA. Download the `unet_petct_*` files from the
+[cohort-2026-12 release](https://github.com/om-kota09/psma-petct-segmentation/releases/tag/cohort-2026-12)
+into one folder; they are checked against their SHA-256 digests before loading.
+
+```powershell
+petct-predict --dicom path\to\study --model-dir path\to\release --check   # inputs only, no model
+petct-predict --dicom path\to\study --model-dir path\to\release
+petct-predict --pet-suv pet_suv.nii.gz --ct ct.nii.gz --model-dir path\to\release
+```
+
+Preprocessing and inference are the same code as the evaluation: body-weight
+SUV, 4 mm grid, body crop, sliding window, and the probability resampled back
+onto the native PET grid. The threshold (0.4) and the SUVmax ≥ 3 component
+filter are the settings chosen on validation patients; `--threshold`,
+`--min-suvmax` and `--no-filter` change them. With several PT or CT series in a
+folder, the command lists them and asks for `--pet-series N` / `--ct-series N`.
+
+Each run writes `lesions.nii.gz` (one label per connected component, on the
+native PET grid), `suv.nii.gz`, `lesions.csv` (volume, SUVmax, SUVmean, SUVpeak,
+total lesion uptake, centroid, rough body region and a bone tag), `report.json`
+and a self-contained `report.html` with coronal and sagittal SUV projections.
+The outputs carry no patient name, ID, dates or UIDs.
+
+![Coronal and sagittal SUV projections of a synthetic phantom with the model's predicted components outlined and numbered](docs/figures/predict_report_demo.png)
+
+*Synthetic phantom, showing the report layout only, not a result. The model
+outlined all the planted lesions and also the phantom's bright bladder
+(label 1). Normal tracer uptake like this is where its false positives
+concentrate, so every component needs a reader's review.*
+
+Research use only. Not for clinical use.
+
 ## Synthetic demo
 
 `scripts/synthetic_demo.py` runs the whole pipeline without the dataset. It
@@ -418,7 +462,12 @@ To run on the real data, get a subset as described in
 [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md): inspect, split,
 preprocess, audit the reference masks, then train and evaluate.
 
-The full-cohort run uses these commands. Each one resumes where it stopped:
+The full-cohort run uses these commands. Each one resumes where it stopped.
+`scripts\run_cohort.py --help` explains every step, and `status` shows where
+a run stands and prints the next command, without loading PyTorch. A step whose
+inputs are missing stops with a one-line hint. The test set is scored once:
+`--test` refuses to overwrite an earlier result, and `--force` keeps the old
+file as `<name>.<UTC time>.json`.
 
 ```powershell
 .venv\Scripts\python.exe scripts\download_tcia_cohort.py --root D:\psma --fetch-inventory
@@ -430,7 +479,23 @@ The full-cohort run uses these commands. Each one resumes where it stopped:
 .venv\Scripts\python.exe scripts\run_cohort.py postprocess --run unet_petct          # tune FP filter on validation
 .venv\Scripts\python.exe scripts\run_cohort.py postprocess --run unet_petct --test   # score it on test once
 .venv\Scripts\python.exe scripts\run_cohort.py locate-fp --run unet_petct            # where FPs sit (validation only)
+.venv\Scripts\python.exe scripts\run_cohort.py dice-scope --run unet_petct           # whole-volume Dice (validation only)
+.venv\Scripts\python.exe scripts\run_cohort.py status                                # where things stand
 ```
+
+On Linux or macOS use `.venv/bin/python` and forward slashes. CI installs the
+CPU build of PyTorch from `https://download.pytorch.org/whl/cpu` first.
+
+The Docker image runs the test suite. The default build has no PyTorch, so the
+model tests are skipped; `EXTRAS=model,dev` adds CPU PyTorch as CI does:
+
+```powershell
+docker build --build-arg EXTRAS=model,dev -t petct .
+docker run --rm petct
+```
+
+`scripts/make_figures.py` redraws the results figures from
+`results/cohort_2026_12/summary.json`.
 
 ## Layout
 
@@ -438,18 +503,19 @@ The full-cohort run uses these commands. Each one resumes where it stopped:
 src/petct/data/          DICOM discovery, pairing, pseudonymization, splits
 src/petct/imaging/       resampling, normalization, SUV conversion
 src/petct/cohort.py      full-cohort study selection, split and preparation
-src/petct/models/        U-Net
+src/petct/models/        U-Net, safe checkpoint loading with release digests
+src/petct/inference.py   petct-predict: one unlabelled study to lesions + report
 src/petct/training/      patch sampling, augmentation, losses, training loops
 src/petct/evaluation/    metrics, baseline, volumes, radiomics, false-positive
                          filter and location, error analysis
-src/petct/visualization/ QA figures
+src/petct/visualization/ QA figures, predict report
 configs/                 experiment configs
 scripts/                 TCIA download, full-cohort run (run_cohort.py),
-                         inspection, synthetic demo, README tables, profiling,
-                         SwinUNETR probe
+                         inspection, synthetic demo, results figures, README
+                         tables, profiling, SwinUNETR probe
 results/                 aggregate full-cohort numbers (no patient data)
 tests/                   pytest suite with synthetic DICOM fixtures
-docs/                    DATA, METHOD, RESULTS, REPRODUCIBILITY
+docs/                    DATA, METHOD, RESULTS, REPRODUCIBILITY, MODEL_CARD
 ```
 
 ## Next steps

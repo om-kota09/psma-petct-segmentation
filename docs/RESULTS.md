@@ -1,6 +1,21 @@
 # Results
 
-> **Full-cohort run (December 2026):** 363 usable patients, 252/56/55 split, test mean Dice 0.53 (95% CI 0.45–0.59) against 0.28 for an SUV threshold, both scored on the lesion-bearing planes the reference SEG encodes, as described in the README. A PET-only model on the same split reaches 0.49 (0.42–0.56). The paired gain from CT is +0.03 (95% CI −0.01 to 0.08), which is not conclusive. A validation-tuned SUVmax ≥ 3 filter cuts false-positive components by about 10 per patient on test without lowering Dice. On validation, about three quarters of those that remain sit below the lungs, in the abdomen and pelvis, where PSMA tracer normally collects. This is a landmark-based description, not organ-level attribution. That run's results and radiomics agreement are in the [README](../README.md#results-on-the-full-cohort-december-2026) and [results/cohort_2026_12/summary.json](../results/cohort_2026_12/summary.json). The rest of this page describes the earlier three-patient smoke run.
+> **Full-cohort run (December 2026):** 363 usable patients, 252/56/55 split, test mean Dice 0.53 (95% CI 0.45–0.59) against 0.28 for an SUV threshold, both scored on the lesion-bearing planes the reference SEG encodes, as described in the README. A PET-only model on the same split reaches 0.49 (0.42–0.56). The paired gain from CT is +0.03 (95% CI −0.01 to 0.08), which is not conclusive. A validation-tuned SUVmax ≥ 3 filter cuts false-positive components by about 10 per patient on test without lowering Dice. On validation, about three quarters of those that remain sit below the lungs, in the abdomen and pelvis, where PSMA tracer normally collects. This is a landmark-based description, not organ-level attribution. That run's results and radiomics agreement are in the [README](../README.md#results-on-the-full-cohort-december-2026) and [results/cohort_2026_12/summary.json](../results/cohort_2026_12/summary.json). The released checkpoint is described in the [model card](MODEL_CARD.md).
+
+![Validation mean case Dice by epoch for PET+CT and PET only](figures/learning_curves.svg)
+
+*Validation mean case Dice at probability 0.5, scored every 5 epochs, averaged
+over the 53 validation patients with lesions. PET+CT reaches 0.58 and PET only
+0.52 at epoch 40. Both curves were still rising when training stopped.*
+
+![Validation operating points for model and SUV thresholds](figures/operating_points.svg)
+
+*Validation only: lesions detected against false-positive components per
+patient, for model probabilities 0.3–0.7 and fixed SUV thresholds 3–15. The
+ringed points are the settings chosen on validation (probability 0.4, SUV 4).
+Detection is pooled over lesions and has no confidence interval.*
+
+The rest of this page describes the earlier three-patient smoke run.
 
 There are two sets of results. The synthetic demo runs on generated phantoms
 and is described in the [README](../README.md#synthetic-demo). This page covers

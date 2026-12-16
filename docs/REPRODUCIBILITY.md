@@ -113,7 +113,14 @@ took about 4 hours, and the test scoring took about 15 minutes.
 The [cohort-2026-12 release](https://github.com/om-kota09/psma-petct-segmentation/releases/tag/cohort-2026-12)
 has the trained weights (`unet_petct_epoch40.pt`, SHA-256 in
 `SHA256SUMS.txt`), the run config, the training history and the validation
-tuning. To run it, put the files where `evaluate` expects them:
+tuning. To run it on a single new study, download the `unet_petct_*` files
+into one folder and use `petct-predict --model-dir <folder>` (see the README).
+Files with release names are checked against pinned SHA-256 digests
+(`petct.models.checkpoint`), and every checkpoint in the project loads with
+`torch.load(..., weights_only=True)`, so a tampered file cannot run code.
+
+To score it inside the cohort pipeline instead, put the files where `evaluate`
+expects them:
 
 ```text
 outputs/cohort/runs/unet_petct/best.pt                  <- unet_petct_epoch40.pt
@@ -149,7 +156,7 @@ between a run and its resume.
 
 ## Test coverage
 
-233 tests, all of which run without the dataset.
+266 tests, all of which run without the dataset.
 
 | Area | Where | What is checked |
 |---|---|---|
