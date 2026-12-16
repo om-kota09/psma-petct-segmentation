@@ -265,6 +265,32 @@ holds no patient identifiers, and no images derived from the data are included.
 The trained PET+CT checkpoint is attached to the
 [cohort-2026-12 release](https://github.com/om-kota09/psma-petct-segmentation/releases/tag/cohort-2026-12).
 
+### How this relates to autoPET and nnU-Net
+
+This data is well known. The collection's 597 studies from LMU Munich were the
+PSMA half of the MICCAI autoPET III challenge, next to FDG PET/CT from
+Tübingen, and were used again in autoPET IV
+([challenge overview](https://arxiv.org/abs/2605.05775)). Many entries, and the
+challenge's own baselines, build on
+[nnU-Net](https://doi.org/10.1038/s41592-020-01008-z), which configures itself
+to a dataset and trains near native resolution on a GPU.
+
+The numbers here are not directly comparable with autoPET results:
+
+- autoPET scores Dice over the whole volume, along with false-positive and
+  false-negative volume in mL. The headline Dice here is on lesion-bearing
+  planes; the validation whole-volume Dice of 0.44 is the closer match.
+- autoPET's test set is hidden and spans both tracers and other centres. The
+  test set here is 55 patients from the same collection.
+- This run uses one randomly chosen study per patient (363 usable patients,
+  out of 597 studies in all), a 4 mm grid and a laptop CPU budget.
+
+What this project adds is the pipeline around the network: SUV conversion
+straight from DICOM that refuses headers it can't trust, pseudonymous
+patient-level splits, a test set scored once with code that refuses to rescore
+it, paired patient-bootstrap comparisons, and per-lesion radiomics agreement.
+An nnU-Net trained on the same split is the obvious baseline to add next.
+
 ## How the pipeline works
 
 This is the path behind the full-cohort results and the released checkpoint.
@@ -556,4 +582,5 @@ docs/                    DATA, METHOD, RESULTS, REPRODUCIBILITY, MODEL_CARD
   small CT gain is real.
 - Cut the false positives further, for example with an organ segmentation that
   masks or down-weights the kidneys, bladder and bowel, where most of them sit.
-- Train at finer resolution on a GPU.
+- Train at finer resolution on a GPU, and train nnU-Net on the same split as a
+  strong reference, scored with the same whole-volume Dice.
