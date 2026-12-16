@@ -79,7 +79,10 @@ is then scored once per model:
 
 - *Voxel metrics.* Dice, precision and recall are computed on the PET planes
   the SEG encodes, which for patients with lesions are the lesion-bearing
-  planes. False-positive voxels on other planes therefore do not lower Dice. They do count as
+  planes. False-positive voxels on other planes therefore do not lower Dice.
+  `run_cohort.py dice-scope` rescores the validation patients on the whole
+  volume: the PET+CT model's mean Dice drops from 0.60 to 0.44 and the SUV
+  baseline's from 0.20 to 0.10. The test set was not rescored. They do count as
   false-positive components. Dice is averaged over patients with lesions, with
   a 2,000-sample patient bootstrap for the 95% CI.
 - *Detection.* Reference lesions and predictions are 26-connected components

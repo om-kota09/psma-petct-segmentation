@@ -18,7 +18,8 @@ for 55 held-out test patients:
 | U-Net, PET+CT + SUVmax ≥ 3 filter | **0.53 (0.46–0.60)** | 71.4% | **27.4** |
 
 Dice here is scored only on the PET planes that contain a lesion, which is how
-the dataset's SEG files are encoded, so it is higher than whole-volume Dice.
+the dataset's SEG files are encoded. That makes it higher than whole-volume
+Dice: on validation, 0.60 against 0.44 for PET+CT.
 [Test results](#test-results) explains the scoring.
 
 - The models were trained on 252 of the 363 usable patients on a laptop CPU.
@@ -130,9 +131,15 @@ TCIA's SEG files encode exactly the planes that contain a lesion, so
 false-positive voxels on lesion-free planes do not lower Dice. They still count in the false-positive component
 column, which, like detection, covers the whole body. The SUV baseline is
 scored the same way, so the model-versus-baseline comparison is like for
-like. All full-cohort Dice values in this README are on this scale. Whole-volume Dice, the
-usual definition in the literature, would be lower, so these numbers are not
-directly comparable with published results.
+like. All full-cohort Dice values in this README are on this scale.
+
+On the 53 validation patients with lesions, scoring the whole volume instead
+lowers the PET+CT model's mean Dice from 0.60 to 0.44 (95% CI 0.37–0.51), and
+the SUV baseline's from 0.20 to 0.10. With the SUVmax filter the model reaches
+0.45, because the filter removes false positives that only the whole-volume
+score sees. Whole-volume Dice is the usual definition in the literature, so the
+numbers here are not directly comparable with published results. The test set
+was not rescored this way, because it is scored only once.
 
 ### PET only vs PET+CT
 
@@ -243,7 +250,8 @@ which have not been done. The method is in `petct.evaluation.fp_regions`.
 ### Limitations and artifacts
 
 This is one seed per model and one architecture, on a CPU budget at 4 mm
-resolution. Validation Dice was still rising slightly at epoch 40. Aggregate
+resolution. Dice is on the lesion-plane scale described under
+[Test results](#test-results). Validation Dice was still rising slightly at epoch 40. Aggregate
 numbers are in
 [results/cohort_2026_12/summary.json](results/cohort_2026_12/summary.json). It
 holds no patient identifiers, and no images derived from the data are included.
