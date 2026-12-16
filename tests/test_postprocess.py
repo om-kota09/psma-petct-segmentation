@@ -2,8 +2,12 @@ import importlib.util
 from pathlib import Path
 
 import numpy as np
+import pytest
 
-from petct.evaluation.cohort_eval import filter_components
+pytest.importorskip("torch")
+pytest.importorskip("monai")
+
+from petct.evaluation.cohort_eval import filter_components  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "run_cohort.py"
 spec = importlib.util.spec_from_file_location("run_cohort", SCRIPT)

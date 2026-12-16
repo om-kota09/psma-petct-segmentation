@@ -168,10 +168,27 @@ def validate(model, cases, modality, patch, overlap):
 RUNTIME_FIELDS = ("workers", "cpu_threads")
 
 
+def config_differences(saved, current, prefix=""):
+    """Fields that differ between two config dumps, as "field: saved X, now Y" lines.
+
+    Speed-only settings (RUNTIME_FIELDS) at the top level are ignored.
+    """
+    missing = "<missing>"
+    lines = []
+    for key in sorted(set(saved) | set(current)):
+        if not prefix and key in RUNTIME_FIELDS:
+            continue
+        old, new = saved.get(key, missing), current.get(key, missing)
+        if isinstance(old, dict) and isinstance(new, dict):
+            lines += config_differences(old, new, f"{prefix}{key}.")
+        elif old != new:
+            lines.append(f"{prefix}{key}: saved {old}, now {new}")
+    return lines
+
+
 def same_run(saved, current):
     """True when two config dumps differ at most in speed-only settings."""
-    strip = lambda d: {k: v for k, v in d.items() if k not in RUNTIME_FIELDS}  # noqa: E731
-    return strip(saved) == strip(current)
+    return not config_differences(saved, current)
 
 
 def train(config, train_folders, validation_folders, run_dir, resume=True):
@@ -185,8 +202,14 @@ def train(config, train_folders, validation_folders, run_dir, resume=True):
     state = {"epoch": 0, "history": [], "best": -math.inf}
     if resume and (run_dir / "last.pt").exists():
         saved = torch.load(run_dir / "last.pt", map_location="cpu", weights_only=True)
-        if not same_run(saved["config"], config.model_dump()):
-            raise ValueError("Saved run used a different configuration")
+        differences = config_differences(saved["config"], config.model_dump())
+        if differences:
+            raise ValueError(
+                "Saved run used a different configuration (only "
+                + " and ".join(RUNTIME_FIELDS)
+                + " may change on resume): "
+                + "; ".join(differences)
+            )
         model.load_state_dict(saved["model"])
         optimizer.load_state_dict(saved["optimizer"])
         state = {k: saved[k] for k in state}
@@ -230,8 +253,11 @@ def train(config, train_folders, validation_folders, run_dir, resume=True):
             "train_loss": float(np.mean(losses)),
             "learning_rate": optimizer.param_groups[0]["lr"],
             "seconds": round(time.perf_counter() - begin, 1),
+            "of": epochs,
+            "validation_seconds": 0.0,
         }
         if (epoch + 1) % config.validate_every == 0 or epoch + 1 == epochs:
+            begin = time.perf_counter()
             record.update(
                 validate(
                     model,
@@ -241,6 +267,7 @@ def train(config, train_folders, validation_folders, run_dir, resume=True):
                     config.window_overlap,
                 )
             )
+            record["validation_seconds"] = round(time.perf_counter() - begin, 1)
         state["history"].append(record)
         state["epoch"] = epoch + 1
         improved = (record.get("mean_case_dice") or -1) > state["best"]

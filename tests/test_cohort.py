@@ -3,9 +3,11 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-import torch
 
-from petct.evaluation.cohort_eval import (
+torch = pytest.importorskip("torch")
+pytest.importorskip("monai")
+
+from petct.evaluation.cohort_eval import (  # noqa: E402
     agreement,
     case_scores,
     dice_on_volume,
@@ -13,10 +15,10 @@ from petct.evaluation.cohort_eval import (
     patient_features,
     summarize,
 )
-from petct.evaluation.radiomics import lesion_features
-from petct.imaging.suv import suv_factor
-from petct.models.unet import LesionUNet, UNetConfig
-from petct.training.streaming import (
+from petct.evaluation.radiomics import lesion_features  # noqa: E402
+from petct.imaging.suv import suv_factor  # noqa: E402
+from petct.models.unet import LesionUNet, UNetConfig  # noqa: E402
+from petct.training.streaming import (  # noqa: E402
     Case,
     PatchStream,
     StreamingConfig,
