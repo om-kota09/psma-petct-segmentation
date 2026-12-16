@@ -108,6 +108,14 @@ stopped and rerun, and it continues where it left off.
 excluded study in `prepare_failures.json`. Training on an Intel i7 laptop CPU
 took about 4 hours, and the test scoring took about 15 minutes.
 
+The paired comparisons in `summary.json` (PET+CT against the threshold, PET+CT
+against PET only, and the filter against no filter) come from
+`scripts/paired_stats.py`. It reads the per-patient rows that `evaluate --test`
+and `postprocess --test` wrote and resamples patients with replacement (2000
+resamples, seed 0), keeping both methods' scores for a patient together.
+Nothing is rescored. By default it checks the stored values and exits 1 on any
+difference; `--write` updates them. On the December run all 20 fields match.
+
 ### Using the released checkpoint
 
 The [cohort-2026-12 release](https://github.com/om-kota09/psma-petct-segmentation/releases/tag/cohort-2026-12)
@@ -171,6 +179,7 @@ between a run and its resume.
 | Config | `test_config.py` | unknown fields, duplicate YAML keys and unsafe tags are rejected |
 | Demo | `test_synthetic_demo.py` | phantom geometry and an end-to-end mini run |
 | Full cohort | `test_cohort.py`, `test_cohort_helpers.py`, `test_postprocess.py`, `test_fp_regions.py` | SUV decay and refusal of untrustworthy headers, single-modality (PET-only, CT-only) inputs, resume settings, radiomics on an analytic sphere, ICC and Spearman agreement, missed patients counted as Dice 0, one complete study per patient, patient-level pseudonymous split, body crop, false-positive component filter and its selection rule, lung landmarks and false-positive bands on a CT phantom |
+| Paired statistics | `test_paired_stats.py` | bootstrap matches a hand-rolled patient resample, pairing by patient not row order, refusal of mismatched patient sets, `paired_stats.py` write/check round trip on a synthetic run |
 
 The suite has not been run with CUDA or mixed precision; it only checks that
 mixed precision is refused on CPU. It also has no line-coverage measurement.
