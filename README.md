@@ -7,6 +7,30 @@ PET/CT, with the full path from raw DICOM to per-lesion metrics and radiomic
 features. The project asks one question: does adding CT to PET help the network
 find lesions?
 
+## Research origins and timeline
+
+**June–August 2026 · Stanford Medicine fellowship.** I started this work during
+a summer research fellowship at Stanford Medicine. With guidance from a graduate
+mentor, I learned PET/CT lesion segmentation in PyTorch and MONAI and built a
+first segmentation model on a dataset provided for the fellowship. That model,
+its data and its preliminary numbers are not in this repository.
+
+**Independent follow-up.** After the fellowship I rebuilt and extended the model
+on my own, using only the public
+[PSMA-PET-CT-Lesions v2](https://www.cancerimagingarchive.net/collection/psma-pet-ct-lesions/)
+dataset from The Cancer Imaging Archive. All code, training, evaluation and the
+released checkpoint in this repository come from this phase. It is an
+independent project: not an official Stanford project, not endorsed by
+Stanford, and it contains no Stanford data.
+
+**Public evaluation.** Every result below comes from one run on that public
+cohort (363 usable patients, split 252 / 56 / 55), scored once on the 55
+held-out test patients. These are new results on public data, not a
+reproduction of the summer's preliminary numbers. See
+[docs/RESULTS.md](docs/RESULTS.md), the [model card](docs/MODEL_CARD.md) and the
+[tagged release](https://github.com/om-kota09/psma-petct-segmentation/releases/tag/cohort-2026-12)
+for the split, scoring protocol and limitations.
+
 **Headline result.** These are from December 2026, on the public TCIA cohort,
 for 55 held-out test patients:
 
@@ -44,14 +68,10 @@ Details, method and limitations are in
 released checkpoint has a [model card](docs/MODEL_CARD.md), and
 [`petct-predict`](#run-the-model-on-a-new-study) runs it on a new study.
 
-I started this work during my summer 2026 research fellowship at Stanford
-Medicine. This public version was rebuilt and extended afterward, using only
-the public dataset described below. It is not an official Stanford project and
-contains no Stanford data.
-
 Not for clinical use. This is an educational/research project.
 
-**Contents:** [Data](#data) ·
+**Contents:** [Research origins](#research-origins-and-timeline) ·
+[Data](#data) ·
 [Full-cohort results](#results-on-the-full-cohort-december-2026) ·
 [How the pipeline works](#how-the-pipeline-works) ·
 [Run the model on a new study](#run-the-model-on-a-new-study) ·
