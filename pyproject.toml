@@ -22,7 +22,8 @@ dependencies = [
 
 [project.optional-dependencies]
 # PyTorch + MONAI for training and inference.
-model = ["torch>=2.6,<3", "monai>=1.5,<2"]
+# torch 2.16 removed torch.jit.interface, which MONAI 1.6 still imports.
+model = ["torch>=2.6,<2.16", "monai>=1.5,<2"]
 # Optional SwinUNETR forward-pass probe (scripts/assess_second_model.py).
 swin = ["einops>=0.8,<1"]
 # Independent SEG mask audit; JPEG-LS wheels need Python 3.12 on Windows.

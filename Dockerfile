@@ -10,7 +10,7 @@ WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN case ",${EXTRAS}," in \
-      *,model,*) pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu ;; \
+      *,model,*) pip install --no-cache-dir "torch<2.16" --index-url https://download.pytorch.org/whl/cpu ;; \
     esac \
     && pip install --no-cache-dir -e ".[${EXTRAS}]"
 COPY configs ./configs
